@@ -8,6 +8,7 @@ import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.model.PostPaymentResponse;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -26,7 +27,8 @@ class PaymentGatewayControllerTest {
   PaymentsRepository paymentsRepository;
 
   @Test
-  void whenPaymentWithIdExistThenCorrectPaymentIsReturned() throws Exception {
+  @DisplayName("Should return the saved payment when its id exists")
+  void shouldReturnSavedPaymentWhenItsIdExists() throws Exception {
     PostPaymentResponse payment = new PostPaymentResponse();
     payment.setId(UUID.randomUUID());
     payment.setAmount(10);
@@ -34,7 +36,7 @@ class PaymentGatewayControllerTest {
     payment.setStatus(PaymentStatus.AUTHORIZED);
     payment.setExpiryMonth(12);
     payment.setExpiryYear(2024);
-    payment.setCardNumberLastFour(4321);
+    payment.setCardNumberLastFour("4321");
 
     paymentsRepository.add(payment);
 
@@ -49,7 +51,8 @@ class PaymentGatewayControllerTest {
   }
 
   @Test
-  void whenPaymentWithIdDoesNotExistThen404IsReturned() throws Exception {
+  @DisplayName("Should return 404 when the id is unknown")
+  void shouldReturn404WhenIdIsUnknown() throws Exception {
     mvc.perform(MockMvcRequestBuilders.get("/payment/" + UUID.randomUUID()))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.message").value("Page not found"));
