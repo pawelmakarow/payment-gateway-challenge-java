@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.checkout.payment.gateway.client.BankClient;
 import com.checkout.payment.gateway.client.BankPaymentRequest;
 import com.checkout.payment.gateway.client.BankPaymentResponse;
+import com.checkout.payment.gateway.client.BankTimeoutException;
+import com.checkout.payment.gateway.client.BankUnavailableException;
 import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.model.PostPaymentResponse;
 import com.checkout.payment.gateway.model.money.Amount;
@@ -123,5 +125,52 @@ class PaymentGatewayControllerTest {
         .andExpect(jsonPath("$.status").value(PaymentStatus.AUTHORIZED.getName()))
         .andExpect(jsonPath("$.amount.value").value(100))
         .andExpect(jsonPath("$.amount.currency").value("GBP"));
+  }
+
+  @Test
+  @DisplayName("Should answer 503 Error when the bank is unavailable")
+  void shouldAnswer503ErrorWhenBankIsUnavailable() throws Exception {
+    when(bankClient.authorize(any(BankPaymentRequest.class)))
+        .thenThrow(new BankUnavailableException("unavailable", null));
+    String request = """
+        {
+          "cardNumber": "2222405343248877",
+          "expiry": { "month": 4, "year": 2099 },
+          "amount": { "value": 100, "currency": "GBP" },
+          "cvv": "123"
+        }
+        """;
+
+    mvc.perform(MockMvcRequestBuilders.post("/authorize")
+            .contentType(MediaType.APPLICATION_JSON).content(request))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(jsonPath("$.status").value(PaymentStatus.ERROR.getName()))
+        .andExpect(jsonPath("$.errorCode").value("bankUnavailable"));
+  }
+
+  @Test
+  @DisplayName("Should answer 202 Unknown and keep the payment when the bank times out")
+  void shouldAnswer202UnknownAndKeepPaymentWhenBankTimesOut() throws Exception {
+    when(bankClient.authorize(any(BankPaymentRequest.class)))
+        .thenThrow(new BankTimeoutException("timeout", null));
+    String request = """
+        {
+          "cardNumber": "2222405343248877",
+          "expiry": { "month": 4, "year": 2099 },
+          "amount": { "value": 100, "currency": "GBP" },
+          "cvv": "123"
+        }
+        """;
+
+    String body = mvc.perform(MockMvcRequestBuilders.post("/authorize")
+            .contentType(MediaType.APPLICATION_JSON).content(request))
+        .andExpect(status().isAccepted())
+        .andExpect(jsonPath("$.status").value(PaymentStatus.UNKNOWN.getName()))
+        .andReturn().getResponse().getContentAsString();
+    String id = JsonPath.read(body, "$.id");
+
+    mvc.perform(MockMvcRequestBuilders.get("/payment/" + id))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value(PaymentStatus.UNKNOWN.getName()));
   }
 }

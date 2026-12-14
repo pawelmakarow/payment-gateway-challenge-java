@@ -1,13 +1,19 @@
 package com.checkout.payment.gateway.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.checkout.payment.gateway.client.BankClient;
 import com.checkout.payment.gateway.client.BankPaymentRequest;
 import com.checkout.payment.gateway.client.BankPaymentResponse;
+import com.checkout.payment.gateway.client.BankTimeoutException;
+import com.checkout.payment.gateway.client.BankUnavailableException;
 import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.model.PostPaymentRequest;
 import com.checkout.payment.gateway.model.PostPaymentResponse;
@@ -27,7 +33,7 @@ class PaymentGatewayServiceTest {
   private static final String CVV = "123";
 
   private final BankClient bankClient = mock(BankClient.class);
-  private final PaymentsRepository repository = new PaymentsRepository();
+  private final PaymentsRepository repository = spy(new PaymentsRepository());
   private final PaymentGatewayService service = new PaymentGatewayService(repository, bankClient);
 
   @Test
@@ -65,6 +71,29 @@ class PaymentGatewayServiceTest {
     assertThat(payment.getAmount()).isEqualTo(new Amount(100, new Currency("GBP")));
     String saved = new ObjectMapper().writeValueAsString(payment) + payment;
     assertThat(saved).doesNotContain(CARD_NUMBER).doesNotContain("\"" + CVV + "\"");
+  }
+
+  @Test
+  @DisplayName("Should save an unknown payment when the bank does not answer in time")
+  void shouldSaveUnknownPaymentWhenBankDoesNotAnswerInTime() {
+    when(bankClient.authorize(any(BankPaymentRequest.class)))
+        .thenThrow(new BankTimeoutException("timeout", null));
+
+    PostPaymentResponse payment = service.processPayment(request());
+
+    assertThat(payment.getStatus()).isEqualTo(PaymentStatus.UNKNOWN);
+    assertThat(repository.get(payment.getId())).contains(payment);
+  }
+
+  @Test
+  @DisplayName("Should save nothing when the bank is unavailable")
+  void shouldSaveNothingWhenBankIsUnavailable() {
+    when(bankClient.authorize(any(BankPaymentRequest.class)))
+        .thenThrow(new BankUnavailableException("unavailable", null));
+
+    assertThatThrownBy(() -> service.processPayment(request()))
+        .isInstanceOf(BankUnavailableException.class);
+    verify(repository, never()).add(any());
   }
 
   private void bankAnswers(boolean authorized) {

@@ -1,5 +1,6 @@
 package com.checkout.payment.gateway.controller;
 
+import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.model.AuthorizeResponse;
 import com.checkout.payment.gateway.model.PostPaymentRequest;
 import com.checkout.payment.gateway.model.PostPaymentResponse;
@@ -54,7 +55,9 @@ public class PaymentGatewayController {
   })
   public ResponseEntity<AuthorizeResponse> authorize(
       @Valid @RequestBody PostPaymentRequest paymentRequest) {
-    return new ResponseEntity<>(paymentGatewayService.processPayment(paymentRequest),
-        HttpStatus.CREATED);
+    PostPaymentResponse payment = paymentGatewayService.processPayment(paymentRequest);
+    HttpStatus status = payment.getStatus() == PaymentStatus.UNKNOWN
+        ? HttpStatus.ACCEPTED : HttpStatus.CREATED;
+    return new ResponseEntity<>(payment, status);
   }
 }

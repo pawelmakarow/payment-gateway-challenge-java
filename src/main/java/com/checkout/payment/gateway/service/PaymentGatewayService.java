@@ -3,6 +3,7 @@ package com.checkout.payment.gateway.service;
 import com.checkout.payment.gateway.client.BankClient;
 import com.checkout.payment.gateway.client.BankPaymentRequest;
 import com.checkout.payment.gateway.client.BankPaymentResponse;
+import com.checkout.payment.gateway.client.BankTimeoutException;
 import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.exception.EventProcessingException;
 import com.checkout.payment.gateway.model.PostPaymentRequest;
@@ -32,13 +33,9 @@ public class PaymentGatewayService {
   }
 
   public PostPaymentResponse processPayment(PostPaymentRequest paymentRequest) {
-    BankPaymentResponse bankResponse =
-        bankClient.authorize(BankPaymentRequest.from(paymentRequest));
-
     PostPaymentResponse payment = new PostPaymentResponse();
     payment.setId(UUID.randomUUID());
-    payment.setStatus(bankResponse.isAuthorized() ? PaymentStatus.AUTHORIZED
-        : PaymentStatus.DECLINED);
+    payment.setStatus(authorize(paymentRequest, payment.getId()));
     payment.setCardNumberLastFour(paymentRequest.getCardNumber().getLastFour());
     payment.setExpiryMonth(paymentRequest.getExpiry().getMonth());
     payment.setExpiryYear(paymentRequest.getExpiry().getYear());
@@ -47,5 +44,16 @@ public class PaymentGatewayService {
 
     LOG.debug("Payment {} is {}", payment.getId(), payment.getStatus());
     return payment;
+  }
+
+  private PaymentStatus authorize(PostPaymentRequest paymentRequest, UUID paymentId) {
+    try {
+      BankPaymentResponse bankResponse =
+          bankClient.authorize(BankPaymentRequest.from(paymentRequest));
+      return bankResponse.isAuthorized() ? PaymentStatus.AUTHORIZED : PaymentStatus.DECLINED;
+    } catch (BankTimeoutException e) {
+      LOG.warn("Payment {} is unknown: {}", paymentId, e.getMessage());
+      return PaymentStatus.UNKNOWN;
+    }
   }
 }
