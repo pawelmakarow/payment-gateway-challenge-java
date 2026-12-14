@@ -5,18 +5,18 @@ import java.io.Serializable;
 
 public class PostPaymentRequest implements Serializable {
 
-  private String cardNumber;
+  private CardNumber cardNumber;
   private int expiryMonth;
   private int expiryYear;
   private String currency;
   private int amount;
   private String cvv;
 
-  public String getCardNumber() {
+  public CardNumber getCardNumber() {
     return cardNumber;
   }
 
-  public void setCardNumber(String cardNumber) {
+  public void setCardNumber(CardNumber cardNumber) {
     this.cardNumber = cardNumber;
   }
 
