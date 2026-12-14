@@ -1,6 +1,6 @@
 package com.checkout.payment.gateway.exception;
 
-public class InvalidIdempotencyKeyException extends RuntimeException {
+public class InvalidIdempotencyKeyException extends BusinessException {
 
   public InvalidIdempotencyKeyException(String message) {
     super(message);

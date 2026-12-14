@@ -1,5 +1,6 @@
 package com.checkout.payment.gateway.logging;
 
+import com.checkout.payment.gateway.exception.BusinessException;
 import java.util.Arrays;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
@@ -22,6 +23,9 @@ public class EndpointLoggingAspect {
       Object response = call.proceed();
       LOG.info("{} response: {}", endpoint, response);
       return response;
+    } catch (BusinessException ex) {
+      LOG.warn("{} failed: {}", endpoint, ex.getMessage());
+      throw ex;
     } catch (Throwable ex) {
       LOG.error("{} failed", endpoint, ex);
       throw ex;

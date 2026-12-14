@@ -26,9 +26,9 @@ public class CommonExceptionHandler {
     this.paymentMetrics = paymentMetrics;
   }
 
-  @ExceptionHandler(EventProcessingException.class)
-  public ResponseEntity<Void> handleException(EventProcessingException ex) {
-    LOG.error("Exception happened", ex);
+  @ExceptionHandler(PaymentNotFoundException.class)
+  public ResponseEntity<Void> handlePaymentNotFound(PaymentNotFoundException ex) {
+    LOG.warn(ex.getMessage());
     return ResponseEntity.notFound().build();
   }
 
