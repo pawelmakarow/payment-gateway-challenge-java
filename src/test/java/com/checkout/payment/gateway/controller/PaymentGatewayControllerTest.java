@@ -4,6 +4,9 @@ package com.checkout.payment.gateway.controller;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -35,6 +38,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 @SpringBootTest
 @AutoConfigureMockMvc
 class PaymentGatewayControllerTest {
+
+  private static final String IDEMPOTENCY_KEY = "Idempotency-Key";
 
   @Autowired
   private MockMvc mvc;
@@ -87,6 +92,7 @@ class PaymentGatewayControllerTest {
         """;
 
     mvc.perform(MockMvcRequestBuilders.post("/authorize")
+            .header(IDEMPOTENCY_KEY, UUID.randomUUID().toString())
             .contentType(MediaType.APPLICATION_JSON).content(request))
         .andExpect(status().isUnprocessableEntity())
         .andExpect(jsonPath("$.status").value(PaymentStatus.REJECTED.getName()))
@@ -112,6 +118,7 @@ class PaymentGatewayControllerTest {
         """;
 
     String body = mvc.perform(MockMvcRequestBuilders.post("/authorize")
+            .header(IDEMPOTENCY_KEY, UUID.randomUUID().toString())
             .contentType(MediaType.APPLICATION_JSON).content(request))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.status").value(PaymentStatus.AUTHORIZED.getName()))
@@ -142,6 +149,7 @@ class PaymentGatewayControllerTest {
         """;
 
     mvc.perform(MockMvcRequestBuilders.post("/authorize")
+            .header(IDEMPOTENCY_KEY, UUID.randomUUID().toString())
             .contentType(MediaType.APPLICATION_JSON).content(request))
         .andExpect(status().isServiceUnavailable())
         .andExpect(jsonPath("$.status").value(PaymentStatus.ERROR.getName()))
@@ -163,6 +171,7 @@ class PaymentGatewayControllerTest {
         """;
 
     String body = mvc.perform(MockMvcRequestBuilders.post("/authorize")
+            .header(IDEMPOTENCY_KEY, UUID.randomUUID().toString())
             .contentType(MediaType.APPLICATION_JSON).content(request))
         .andExpect(status().isAccepted())
         .andExpect(jsonPath("$.status").value(PaymentStatus.UNKNOWN.getName()))
@@ -172,5 +181,64 @@ class PaymentGatewayControllerTest {
     mvc.perform(MockMvcRequestBuilders.get("/payment/" + id))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value(PaymentStatus.UNKNOWN.getName()));
+  }
+
+  @Test
+  @DisplayName("Should answer 422 Rejected without the bank when the idempotency key is missing")
+  void shouldAnswer422RejectedWithoutBankWhenIdempotencyKeyIsMissing() throws Exception {
+    mvc.perform(MockMvcRequestBuilders.post("/authorize")
+            .contentType(MediaType.APPLICATION_JSON).content(validRequest(100)))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.status").value(PaymentStatus.REJECTED.getName()))
+        .andExpect(jsonPath("$.errors[0].field").value("idempotencyKey"))
+        .andExpect(jsonPath("$.errors[0].errorCode").value("idempotencyKeyInvalid"));
+    verify(bankClient, never()).authorize(any(BankPaymentRequest.class), any(UUID.class));
+  }
+
+  @Test
+  @DisplayName("Should answer the same payment once more when the key and body repeat")
+  void shouldAnswerSamePaymentOnceMoreWhenKeyAndBodyRepeat() throws Exception {
+    when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
+        .thenReturn(new BankPaymentResponse(true, "code"));
+    String key = UUID.randomUUID().toString();
+
+    String first = mvc.perform(MockMvcRequestBuilders.post("/authorize")
+            .header(IDEMPOTENCY_KEY, key)
+            .contentType(MediaType.APPLICATION_JSON).content(validRequest(100)))
+        .andExpect(status().isCreated())
+        .andReturn().getResponse().getContentAsString();
+    mvc.perform(MockMvcRequestBuilders.post("/authorize").header(IDEMPOTENCY_KEY, key)
+            .contentType(MediaType.APPLICATION_JSON).content(validRequest(100)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.id").value(JsonPath.<String>read(first, "$.id")));
+    verify(bankClient, times(1)).authorize(any(BankPaymentRequest.class), any(UUID.class));
+  }
+
+  @Test
+  @DisplayName("Should answer 422 Rejected when the key repeats with a different body")
+  void shouldAnswer422RejectedWhenKeyRepeatsWithDifferentBody() throws Exception {
+    when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
+        .thenReturn(new BankPaymentResponse(true, "code"));
+    String key = UUID.randomUUID().toString();
+    mvc.perform(MockMvcRequestBuilders.post("/authorize").header(IDEMPOTENCY_KEY, key)
+            .contentType(MediaType.APPLICATION_JSON).content(validRequest(100)))
+        .andExpect(status().isCreated());
+
+    mvc.perform(MockMvcRequestBuilders.post("/authorize").header(IDEMPOTENCY_KEY, key)
+            .contentType(MediaType.APPLICATION_JSON).content(validRequest(200)))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.errors[0].field").value("idempotencyKey"))
+        .andExpect(jsonPath("$.errors[0].errorCode").value("idempotencyKeyInvalid"));
+  }
+
+  private static String validRequest(long amount) {
+    return """
+        {
+          "cardNumber": "2222405343248877",
+          "expiry": { "month": 4, "year": 2099 },
+          "amount": { "value": %d, "currency": "GBP" },
+          "cvv": "123"
+        }
+        """.formatted(amount);
   }
 }
