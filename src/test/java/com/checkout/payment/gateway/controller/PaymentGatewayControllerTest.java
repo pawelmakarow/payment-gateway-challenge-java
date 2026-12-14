@@ -18,6 +18,7 @@ import com.checkout.payment.gateway.client.BankPaymentResponse;
 import com.checkout.payment.gateway.client.BankTimeoutException;
 import com.checkout.payment.gateway.client.BankUnavailableException;
 import com.checkout.payment.gateway.enums.PaymentStatus;
+import com.checkout.payment.gateway.metrics.PaymentMetrics;
 import com.checkout.payment.gateway.model.PostPaymentResponse;
 import com.checkout.payment.gateway.model.money.Amount;
 import com.checkout.payment.gateway.model.money.Currency;
@@ -47,6 +48,8 @@ class PaymentGatewayControllerTest {
   PaymentsRepository paymentsRepository;
   @MockBean
   private BankClient bankClient;
+  @MockBean
+  private PaymentMetrics paymentMetrics;
 
   @Test
   @DisplayName("Should return the saved payment when its id exists")
@@ -101,6 +104,7 @@ class PaymentGatewayControllerTest {
             .value("cardNumberInvalid"))
         .andExpect(jsonPath("$.errors[?(@.field == 'cvv')].errorCode").value("cvvInvalid"))
         .andExpect(content().string(not(containsString("1234"))));
+    verify(paymentMetrics).record(PaymentStatus.REJECTED);
   }
 
   @Test
@@ -154,6 +158,7 @@ class PaymentGatewayControllerTest {
         .andExpect(status().isServiceUnavailable())
         .andExpect(jsonPath("$.status").value(PaymentStatus.ERROR.getName()))
         .andExpect(jsonPath("$.errorCode").value("bankUnavailable"));
+    verify(paymentMetrics).record(PaymentStatus.ERROR);
   }
 
   @Test
@@ -193,6 +198,7 @@ class PaymentGatewayControllerTest {
         .andExpect(jsonPath("$.errors[0].field").value("idempotencyKey"))
         .andExpect(jsonPath("$.errors[0].errorCode").value("idempotencyKeyInvalid"));
     verify(bankClient, never()).authorize(any(BankPaymentRequest.class), any(UUID.class));
+    verify(paymentMetrics).record(PaymentStatus.REJECTED);
   }
 
   @Test

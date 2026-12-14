@@ -1,6 +1,8 @@
 package com.checkout.payment.gateway.exception;
 
 import com.checkout.payment.gateway.client.BankUnavailableException;
+import com.checkout.payment.gateway.enums.PaymentStatus;
+import com.checkout.payment.gateway.metrics.PaymentMetrics;
 import com.checkout.payment.gateway.model.PaymentErrorResponse;
 import com.checkout.payment.gateway.model.RejectedResponse;
 import com.checkout.payment.gateway.model.RejectedResponse.FieldError;
@@ -18,6 +20,12 @@ public class CommonExceptionHandler {
 
   private static final Logger LOG = LoggerFactory.getLogger(CommonExceptionHandler.class);
 
+  private final PaymentMetrics paymentMetrics;
+
+  public CommonExceptionHandler(PaymentMetrics paymentMetrics) {
+    this.paymentMetrics = paymentMetrics;
+  }
+
   @ExceptionHandler(EventProcessingException.class)
   public ResponseEntity<Void> handleException(EventProcessingException ex) {
     LOG.error("Exception happened", ex);
@@ -30,12 +38,14 @@ public class CommonExceptionHandler {
     List<FieldError> errors = ex.getFieldErrors().stream()
         .map(CommonExceptionHandler::toFieldError)
         .toList();
+    paymentMetrics.record(PaymentStatus.REJECTED);
     return ResponseEntity.unprocessableEntity().body(new RejectedResponse(errors));
   }
 
   @ExceptionHandler(InvalidIdempotencyKeyException.class)
   public ResponseEntity<RejectedResponse> handleInvalidIdempotencyKey(
       InvalidIdempotencyKeyException ex) {
+    paymentMetrics.record(PaymentStatus.REJECTED);
     return ResponseEntity.unprocessableEntity().body(new RejectedResponse(List.of(
         new FieldError("idempotencyKey", "idempotencyKeyInvalid", ex.getMessage()))));
   }
@@ -43,6 +53,7 @@ public class CommonExceptionHandler {
   @ExceptionHandler(BankUnavailableException.class)
   public ResponseEntity<PaymentErrorResponse> handleBankUnavailable(BankUnavailableException ex) {
     LOG.warn("Bank unavailable: {}", ex.getMessage());
+    paymentMetrics.record(PaymentStatus.ERROR);
     return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new PaymentErrorResponse(
         "bankUnavailable", "The bank is unavailable, try again later"));
   }
