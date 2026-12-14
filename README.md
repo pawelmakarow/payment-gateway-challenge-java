@@ -31,25 +31,29 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
 
 ## Design decisions
 
-**Full card number in `POST /authorize`**: __to comply with the requirements__
-
-Initially the request carried only the last four digits. The bank needs the full card number to authorize, so the request now takes it. The response still returns only the last four.
-
-**`Unknown` status (202)**: __to cover a slow or unresponsive bank__
-
-A bank timeout leaves the outcome unknown. The payment is stored as `Unknown`, and the client may retry it.
-
-**Idempotency keys on the client and bank side**: __to make retries safe__
-
-A retry with the same client key never creates a second payment, and the bank sees the same key for the same payment. The client's key is never sent to the bank.
-
-**CI**: __to maintain quality and catch regressions on each PR__
-
-Every push runs unit tests with coverage, and integration tests.
-
-**Integration tests**: __to prove end-to-end integration with the bank__
-
-They run the gateway against the bank simulator, and against a bank that never answers.
+- **Full card number in `POST /authorize`**: _to comply with the requirements_
+  - The template's request carried only the last four digits; the bank needs the full number.
+  - The response still returns only the last four.
+- **`Unknown` status (202)**: _to cover a slow or unresponsive bank_
+  - A bank timeout leaves the outcome unknown; the payment is stored as `Unknown`.
+  - The client may retry it.
+- **Idempotency keys on the client and bank side**: _to make retries safe_
+  - The same client key never creates a second payment.
+  - The bank sees the same key for the same payment; the client's key is never sent to the bank.
+- **CI**: _to maintain quality and catch regressions on each PR_
+  - Every push runs unit tests with coverage, and integration tests.
+- **Integration tests**: _to prove end-to-end integration with the bank_
+  - They run the gateway against the bank simulator, and against a bank that never answers.
+- **Logging around endpoints, bank calls and the repository**: _to see what each payment went through_
+  - Each call logs its request and response at `INFO`; card number and CVV are masked.
+  - At the endpoint, expected failures (not found, bank unavailable, bank timeout, bad idempotency key) log at `WARN` without a stack trace; anything else logs at `ERROR` with one.
+  - A failed bank call logs at `ERROR` with its stack trace.
+- **OpenTelemetry agent**: _to get metrics, traces and logs without code_
+  - HTTP and JVM metrics, traces and logs, exported over OTLP; off by default.
+  - With the agent, every console log line carries its `trace_id` and `span_id`.
+- **Business metrics**: _to see outcomes that HTTP status codes hide_
+  - `payments.authorize` by `status`: Authorized and Declined both answer 201.
+  - `bank.authorize` by `outcome`: Authorized, Declined, Timeout or Unavailable.
 
 # Instructions for candidates
 
