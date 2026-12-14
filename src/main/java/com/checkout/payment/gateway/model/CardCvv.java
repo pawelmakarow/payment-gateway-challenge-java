@@ -1,0 +1,26 @@
+package com.checkout.payment.gateway.model;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.io.Serializable;
+
+@Schema(type = "string", example = "123")
+public final class CardCvv implements Serializable {
+  private final String value;
+
+  @JsonCreator
+  public CardCvv(String value) {
+    this.value = value;
+  }
+
+  @JsonValue
+  public String getValue() {
+    return value;
+  }
+
+  @Override
+  public String toString() {
+    return "***";
+  }
+}
