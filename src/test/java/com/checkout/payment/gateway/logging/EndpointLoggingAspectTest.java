@@ -1,6 +1,7 @@
 package com.checkout.payment.gateway.logging;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -20,6 +21,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 @SpringBootTest
@@ -58,21 +60,47 @@ class EndpointLoggingAspectTest {
   }
 
   @Test
-  @DisplayName("Should log the exception and keep the response when an endpoint call throws")
-  void shouldLogExceptionAndKeepResponseWhenEndpointCallThrows(CapturedOutput output)
+  @DisplayName("Should warn with the payment id and no stack trace when the payment is not found")
+  void shouldWarnWithPaymentIdAndNoStackTraceWhenPaymentIsNotFound(CapturedOutput output)
       throws Exception {
-    mvc.perform(MockMvcRequestBuilders.get("/payment/" + UUID.randomUUID()))
+    UUID id = UUID.randomUUID();
+
+    mvc.perform(MockMvcRequestBuilders.get("/payment/" + id))
         .andExpect(status().isNotFound());
 
     assertThat(output.getOut())
+        .contains("WARN")
+        .contains("PaymentGatewayController.getPostPaymentEventById(..) failed: Payment " + id
+            + " not found")
+        .doesNotContain("ERROR")
+        .doesNotContain("PaymentNotFoundException");
+  }
+
+  @Test
+  @DisplayName("Should log the stack trace when an endpoint call throws an unexpected exception")
+  void shouldLogStackTraceWhenEndpointCallThrowsUnexpectedException(CapturedOutput output) {
+    when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
+        .thenThrow(new IllegalStateException("unexpected"));
+
+    assertThatThrownBy(() -> mvc.perform(authorizeRequest()))
+        .hasRootCauseInstanceOf(IllegalStateException.class);
+
+    assertThat(output.getOut())
         .contains("ERROR")
-        .contains("PaymentGatewayController.getPostPaymentEventById(..) failed")
-        .contains("EventProcessingException");
+        .contains("PaymentGatewayController.authorize(..) failed")
+        .contains("java.lang.IllegalStateException: unexpected")
+        .contains("\tat ");
   }
 
   private void authorize() throws Exception {
     when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
         .thenReturn(new BankPaymentResponse(true, "code"));
+
+    mvc.perform(authorizeRequest())
+        .andExpect(status().isCreated());
+  }
+
+  private static MockHttpServletRequestBuilder authorizeRequest() {
     String request = """
         {
           "cardNumber": "%s",
@@ -82,10 +110,9 @@ class EndpointLoggingAspectTest {
         }
         """.formatted(CARD_NUMBER);
 
-    mvc.perform(MockMvcRequestBuilders.post("/authorize")
-            .header("Idempotency-Key", "log-key-" + UUID.randomUUID())
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(request))
-        .andExpect(status().isCreated());
+    return MockMvcRequestBuilders.post("/authorize")
+        .header("Idempotency-Key", "log-key-" + UUID.randomUUID())
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(request);
   }
 }
