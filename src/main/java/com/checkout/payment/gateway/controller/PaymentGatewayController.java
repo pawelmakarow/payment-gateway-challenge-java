@@ -14,6 +14,7 @@ import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -60,7 +61,7 @@ public class PaymentGatewayController {
   public ResponseEntity<AuthorizeResponse> authorize(
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
       @Valid @RequestBody PostPaymentRequest paymentRequest) {
-    if (idempotencyKey == null || idempotencyKey.isBlank()) {
+    if (!StringUtils.hasText(idempotencyKey)) {
       throw new InvalidIdempotencyKeyException("Idempotency key is required");
     }
     PostPaymentResponse payment =
