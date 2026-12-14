@@ -4,7 +4,6 @@ import com.checkout.payment.gateway.model.card.CardCvv;
 import com.checkout.payment.gateway.model.card.CardExpiry;
 import com.checkout.payment.gateway.model.card.CardNumber;
 import com.checkout.payment.gateway.model.money.Amount;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.io.Serializable;
@@ -54,14 +53,6 @@ public class PostPaymentRequest implements Serializable {
 
   public void setCvv(CardCvv cvv) {
     this.cvv = cvv;
-  }
-
-  @JsonProperty("expiry_date")
-  public String getExpiryDate() {
-    if (expiry == null) {
-      return null;
-    }
-    return String.format("%d/%d", expiry.getMonth(), expiry.getYear());
   }
 
   @Override

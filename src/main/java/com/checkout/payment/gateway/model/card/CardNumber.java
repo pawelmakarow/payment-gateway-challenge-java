@@ -21,11 +21,16 @@ public final class CardNumber implements Serializable {
     return value;
   }
 
+  public String getLastFour() {
+    if (value == null || value.length() < 4) {
+      return null;
+    }
+    return value.substring(value.length() - 4);
+  }
+
   @Override
   public String toString() {
-    if (value == null || value.length() < 4) {
-      return "****";
-    }
-    return "****" + value.substring(value.length() - 4);
+    String lastFour = getLastFour();
+    return lastFour == null ? "****" : "****" + lastFour;
   }
 }

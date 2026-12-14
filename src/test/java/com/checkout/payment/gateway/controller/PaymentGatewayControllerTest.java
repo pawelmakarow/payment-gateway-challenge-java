@@ -3,21 +3,28 @@ package com.checkout.payment.gateway.controller;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.checkout.payment.gateway.client.BankClient;
+import com.checkout.payment.gateway.client.BankPaymentRequest;
+import com.checkout.payment.gateway.client.BankPaymentResponse;
 import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.model.PostPaymentResponse;
 import com.checkout.payment.gateway.model.money.Amount;
 import com.checkout.payment.gateway.model.money.Currency;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
+import com.jayway.jsonpath.JsonPath;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -31,6 +38,8 @@ class PaymentGatewayControllerTest {
   private MockMvc mvc;
   @Autowired
   PaymentsRepository paymentsRepository;
+  @MockBean
+  private BankClient bankClient;
 
   @Test
   @DisplayName("Should return the saved payment when its id exists")
@@ -87,19 +96,32 @@ class PaymentGatewayControllerTest {
   }
 
   @Test
-  @DisplayName("Should answer 501 when the request is valid")
-  void shouldAnswer501WhenRequestIsValid() throws Exception {
+  @DisplayName("Should save and return the payment when the bank authorizes it")
+  void shouldSaveAndReturnPaymentWhenBankAuthorizesIt() throws Exception {
+    when(bankClient.authorize(any(BankPaymentRequest.class)))
+        .thenReturn(new BankPaymentResponse(true, "code"));
     String request = """
         {
-          "cardNumber": "1111111111111111",
+          "cardNumber": "2222405343248877",
           "expiry": { "month": 4, "year": 2099 },
           "amount": { "value": 100, "currency": "GBP" },
           "cvv": "123"
         }
         """;
 
-    mvc.perform(MockMvcRequestBuilders.post("/authorize")
+    String body = mvc.perform(MockMvcRequestBuilders.post("/authorize")
             .contentType(MediaType.APPLICATION_JSON).content(request))
-        .andExpect(status().isNotImplemented());
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.status").value(PaymentStatus.AUTHORIZED.getName()))
+        .andExpect(jsonPath("$.cardNumberLastFour").value("8877"))
+        .andReturn().getResponse().getContentAsString();
+    String id = JsonPath.read(body, "$.id");
+
+    mvc.perform(MockMvcRequestBuilders.get("/payment/" + id))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(id))
+        .andExpect(jsonPath("$.status").value(PaymentStatus.AUTHORIZED.getName()))
+        .andExpect(jsonPath("$.amount.value").value(100))
+        .andExpect(jsonPath("$.amount.currency").value("GBP"));
   }
 }
