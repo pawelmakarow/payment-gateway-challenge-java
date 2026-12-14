@@ -6,6 +6,7 @@ import com.checkout.payment.gateway.client.BankPaymentResponse;
 import com.checkout.payment.gateway.client.BankTimeoutException;
 import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.exception.EventProcessingException;
+import com.checkout.payment.gateway.metrics.PaymentMetrics;
 import com.checkout.payment.gateway.model.PostPaymentRequest;
 import com.checkout.payment.gateway.model.PostPaymentResponse;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
@@ -23,12 +24,14 @@ public class PaymentGatewayService {
   private final PaymentsRepository paymentsRepository;
   private final BankClient bankClient;
   private final IdempotencyKeysService idempotencyKeysService;
+  private final PaymentMetrics paymentMetrics;
 
   public PaymentGatewayService(PaymentsRepository paymentsRepository, BankClient bankClient,
-      IdempotencyKeysService idempotencyKeysService) {
+      IdempotencyKeysService idempotencyKeysService, PaymentMetrics paymentMetrics) {
     this.paymentsRepository = paymentsRepository;
     this.bankClient = bankClient;
     this.idempotencyKeysService = idempotencyKeysService;
+    this.paymentMetrics = paymentMetrics;
   }
 
   public PostPaymentResponse getPaymentById(UUID id) {
@@ -53,6 +56,7 @@ public class PaymentGatewayService {
     payment.setExpiryYear(paymentRequest.getExpiry().getYear());
     payment.setAmount(paymentRequest.getAmount());
     paymentsRepository.add(payment);
+    paymentMetrics.record(payment.getStatus());
 
     LOG.debug("Payment {} is {}", payment.getId(), payment.getStatus());
     return payment;

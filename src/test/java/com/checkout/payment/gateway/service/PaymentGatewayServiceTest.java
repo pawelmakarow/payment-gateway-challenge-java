@@ -19,6 +19,7 @@ import com.checkout.payment.gateway.client.BankUnavailableException;
 import com.checkout.payment.gateway.configuration.PaymentProperties;
 import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.exception.InvalidIdempotencyKeyException;
+import com.checkout.payment.gateway.metrics.PaymentMetrics;
 import com.checkout.payment.gateway.model.PostPaymentRequest;
 import com.checkout.payment.gateway.model.PostPaymentResponse;
 import com.checkout.payment.gateway.model.card.CardCvv;
@@ -46,8 +47,9 @@ class PaymentGatewayServiceTest {
   private final PaymentsRepository repository = spy(new PaymentsRepository());
   private final IdempotencyKeysService keys = new IdempotencyKeysService(properties(),
       Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
+  private final PaymentMetrics metrics = mock(PaymentMetrics.class);
   private final PaymentGatewayService service =
-      new PaymentGatewayService(repository, bankClient, keys);
+      new PaymentGatewayService(repository, bankClient, keys, metrics);
 
   @Test
   @DisplayName("Should save an authorized payment when the bank authorizes it")
@@ -59,6 +61,7 @@ class PaymentGatewayServiceTest {
     assertThat(payment.getStatus()).isEqualTo(PaymentStatus.AUTHORIZED);
     assertThat(repository.get(payment.getId())).contains(payment);
     verify(bankClient).authorize(any(BankPaymentRequest.class), eq(payment.getId()));
+    verify(metrics).record(PaymentStatus.AUTHORIZED);
   }
 
   @Test
@@ -70,6 +73,7 @@ class PaymentGatewayServiceTest {
 
     assertThat(payment.getStatus()).isEqualTo(PaymentStatus.DECLINED);
     assertThat(repository.get(payment.getId())).contains(payment);
+    verify(metrics).record(PaymentStatus.DECLINED);
   }
 
   @Test
@@ -97,6 +101,7 @@ class PaymentGatewayServiceTest {
 
     assertThat(payment.getStatus()).isEqualTo(PaymentStatus.UNKNOWN);
     assertThat(repository.get(payment.getId())).contains(payment);
+    verify(metrics).record(PaymentStatus.UNKNOWN);
   }
 
   @Test
@@ -111,8 +116,8 @@ class PaymentGatewayServiceTest {
   }
 
   @Test
-  @DisplayName("Should replay the payment without the bank when the key and body repeat")
-  void shouldReplayPaymentWithoutBankWhenKeyAndBodyRepeat() {
+  @DisplayName("Should replay without the bank or a new count when the key and body repeat")
+  void shouldReplayWithoutBankOrNewCountWhenKeyAndBodyRepeat() {
     bankAnswers(true);
 
     PostPaymentResponse first = service.processPayment(request(), CLIENT_KEY);
@@ -120,6 +125,7 @@ class PaymentGatewayServiceTest {
 
     assertThat(second).isEqualTo(first);
     verify(bankClient, times(1)).authorize(any(BankPaymentRequest.class), any(UUID.class));
+    verify(metrics, times(1)).record(PaymentStatus.AUTHORIZED);
   }
 
   @Test
