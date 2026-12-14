@@ -22,6 +22,18 @@ jobs:
           percent=$(awk -F, 'NR>1 {m+=$8; c+=$9} END {print int(100*c/(c+m))}' build/reports/jacoco/test/jacocoTestReport.csv)
           echo "Line coverage: $percent%"
           echo "percent=$percent" >> "$GITHUB_OUTPUT"
+      - name: Start the bank simulator
+        run: |
+          docker run -d --rm --name "bank-sim-ci-$GITHUB_RUN_ID" -p 18080:8080 -p 12525:2525 \
+            -v "$PWD/imposters:/imposters" bbyars/mountebank:2.8.1 \
+            --configfile /imposters/bank_simulator.ejs --allowInjection
+          curl -sf --retry 30 --retry-delay 1 --retry-all-errors localhost:12525/imposters/8080 -o /dev/null
+      - run: ./gradlew integrationTest --no-daemon
+        env:
+          BANK_URL: http://localhost:18080
+      - name: Stop the bank simulator
+        if: always()
+        run: docker stop "bank-sim-ci-$GITHUB_RUN_ID"
 
   badge:
     needs: test
