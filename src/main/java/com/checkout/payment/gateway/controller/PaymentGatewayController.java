@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -52,7 +53,7 @@ public class PaymentGatewayController {
           content = @Content(schema = @Schema(implementation = AuthorizeResponse.class)))
   })
   public ResponseEntity<AuthorizeResponse> authorize(
-      @RequestBody PostPaymentRequest paymentRequest) {
+      @Valid @RequestBody PostPaymentRequest paymentRequest) {
     return new ResponseEntity<>(HttpStatus.NOT_IMPLEMENTED);
   }
 }

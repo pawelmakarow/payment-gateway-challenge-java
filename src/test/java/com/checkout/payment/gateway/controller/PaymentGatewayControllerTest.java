@@ -1,12 +1,16 @@
 package com.checkout.payment.gateway.controller;
 
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.model.PostPaymentResponse;
+import com.checkout.payment.gateway.model.money.Amount;
+import com.checkout.payment.gateway.model.money.Currency;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -14,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -32,8 +37,7 @@ class PaymentGatewayControllerTest {
   void shouldReturnSavedPaymentWhenItsIdExists() throws Exception {
     PostPaymentResponse payment = new PostPaymentResponse();
     payment.setId(UUID.randomUUID());
-    payment.setAmount(10);
-    payment.setCurrency("USD");
+    payment.setAmount(new Amount(10, new Currency("USD")));
     payment.setStatus(PaymentStatus.AUTHORIZED);
     payment.setExpiryMonth(12);
     payment.setExpiryYear(2024);
@@ -47,8 +51,8 @@ class PaymentGatewayControllerTest {
         .andExpect(jsonPath("$.cardNumberLastFour").value(payment.getCardNumberLastFour()))
         .andExpect(jsonPath("$.expiryMonth").value(payment.getExpiryMonth()))
         .andExpect(jsonPath("$.expiryYear").value(payment.getExpiryYear()))
-        .andExpect(jsonPath("$.currency").value(payment.getCurrency()))
-        .andExpect(jsonPath("$.amount").value(payment.getAmount()));
+        .andExpect(jsonPath("$.amount.value").value(10))
+        .andExpect(jsonPath("$.amount.currency").value("USD"));
   }
 
   @Test
@@ -57,5 +61,45 @@ class PaymentGatewayControllerTest {
     mvc.perform(MockMvcRequestBuilders.get("/payment/" + UUID.randomUUID()))
         .andExpect(status().isNotFound())
         .andExpect(content().string(""));
+  }
+
+  @Test
+  @DisplayName("Should answer 422 with one error per field when the request is invalid")
+  void shouldAnswer422WithOneErrorPerFieldWhenRequestIsInvalid() throws Exception {
+    String request = """
+        {
+          "cardNumber": "1234",
+          "expiry": { "month": 4, "year": 2099 },
+          "amount": { "value": 100, "currency": "GBP" },
+          "cvv": "98"
+        }
+        """;
+
+    mvc.perform(MockMvcRequestBuilders.post("/authorize")
+            .contentType(MediaType.APPLICATION_JSON).content(request))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.status").value(PaymentStatus.REJECTED.getName()))
+        .andExpect(jsonPath("$.errors.length()").value(2))
+        .andExpect(jsonPath("$.errors[?(@.field == 'cardNumber')].errorCode")
+            .value("cardNumberInvalid"))
+        .andExpect(jsonPath("$.errors[?(@.field == 'cvv')].errorCode").value("cvvInvalid"))
+        .andExpect(content().string(not(containsString("1234"))));
+  }
+
+  @Test
+  @DisplayName("Should answer 501 when the request is valid")
+  void shouldAnswer501WhenRequestIsValid() throws Exception {
+    String request = """
+        {
+          "cardNumber": "1111111111111111",
+          "expiry": { "month": 4, "year": 2099 },
+          "amount": { "value": 100, "currency": "GBP" },
+          "cvv": "123"
+        }
+        """;
+
+    mvc.perform(MockMvcRequestBuilders.post("/authorize")
+            .contentType(MediaType.APPLICATION_JSON).content(request))
+        .andExpect(status().isNotImplemented());
   }
 }
