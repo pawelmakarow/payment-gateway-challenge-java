@@ -16,6 +16,10 @@ repositories {
     mavenCentral()
 }
 
+configurations {
+    otelAgent
+}
+
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
@@ -23,6 +27,15 @@ dependencies {
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.2.0'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+
+    otelAgent 'io.opentelemetry.javaagent:opentelemetry-javaagent:2.34.0'
+}
+
+tasks.named('bootRun') {
+    doFirst {
+        jvmArgs "-javaagent:${configurations.otelAgent.singleFile}"
+    }
+    environment 'OTEL_SDK_DISABLED', System.getenv('OTEL_SDK_DISABLED') ?: 'true'
 }
 
 tasks.named('test') {
