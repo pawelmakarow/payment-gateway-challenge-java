@@ -10,7 +10,7 @@ public class PostPaymentRequest implements Serializable {
   private int expiryYear;
   private String currency;
   private int amount;
-  private String cvv;
+  private CardCvv cvv;
 
   public CardNumber getCardNumber() {
     return cardNumber;
@@ -52,11 +52,11 @@ public class PostPaymentRequest implements Serializable {
     this.amount = amount;
   }
 
-  public String getCvv() {
+  public CardCvv getCvv() {
     return cvv;
   }
 
-  public void setCvv(String cvv) {
+  public void setCvv(CardCvv cvv) {
     this.cvv = cvv;
   }
 

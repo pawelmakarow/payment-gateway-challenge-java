@@ -31,4 +31,14 @@ class PostPaymentRequestTest {
         .contains("cardNumber=****1111")
         .doesNotContain(CARD_NUMBER);
   }
+
+  @Test
+  @DisplayName("Should show no CVV digit when the request is printed")
+  void shouldShowNoCvvDigitWhenRequestIsPrinted() throws Exception {
+    PostPaymentRequest request = objectMapper.readValue(REQUEST, PostPaymentRequest.class);
+
+    assertThat(request.toString())
+        .contains("cvv=***")
+        .doesNotContain("123");
+  }
 }
