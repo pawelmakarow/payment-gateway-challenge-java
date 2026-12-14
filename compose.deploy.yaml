@@ -20,7 +20,7 @@ services:
       opserve.name: payment-gateway
       opserve.port: "8090"
       opserve.openapi: /v3/api-docs
-      opserve.domain: paymentgateway.ishow.fyi
+      opserve.domain: ${PUBLIC_DOMAIN:?PUBLIC_DOMAIN is required}
     networks: [default, opserve]
     depends_on: [bank-simulator]
 
