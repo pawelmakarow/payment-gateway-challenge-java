@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -15,7 +16,9 @@ import com.checkout.payment.gateway.client.BankPaymentRequest;
 import com.checkout.payment.gateway.client.BankPaymentResponse;
 import com.checkout.payment.gateway.client.BankTimeoutException;
 import com.checkout.payment.gateway.client.BankUnavailableException;
+import com.checkout.payment.gateway.configuration.PaymentProperties;
 import com.checkout.payment.gateway.enums.PaymentStatus;
+import com.checkout.payment.gateway.exception.InvalidIdempotencyKeyException;
 import com.checkout.payment.gateway.model.PostPaymentRequest;
 import com.checkout.payment.gateway.model.PostPaymentResponse;
 import com.checkout.payment.gateway.model.card.CardCvv;
@@ -25,6 +28,10 @@ import com.checkout.payment.gateway.model.money.Amount;
 import com.checkout.payment.gateway.model.money.Currency;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,17 +40,21 @@ class PaymentGatewayServiceTest {
 
   private static final String CARD_NUMBER = "2222405343248877";
   private static final String CVV = "123";
+  private static final String CLIENT_KEY = "client-key-1";
 
   private final BankClient bankClient = mock(BankClient.class);
   private final PaymentsRepository repository = spy(new PaymentsRepository());
-  private final PaymentGatewayService service = new PaymentGatewayService(repository, bankClient);
+  private final IdempotencyKeysService keys = new IdempotencyKeysService(properties(),
+      Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
+  private final PaymentGatewayService service =
+      new PaymentGatewayService(repository, bankClient, keys);
 
   @Test
   @DisplayName("Should save an authorized payment when the bank authorizes it")
   void shouldSaveAuthorizedPaymentWhenBankAuthorizesIt() {
     bankAnswers(true);
 
-    PostPaymentResponse payment = service.processPayment(request());
+    PostPaymentResponse payment = service.processPayment(request(), CLIENT_KEY);
 
     assertThat(payment.getStatus()).isEqualTo(PaymentStatus.AUTHORIZED);
     assertThat(repository.get(payment.getId())).contains(payment);
@@ -55,7 +66,7 @@ class PaymentGatewayServiceTest {
   void shouldSaveDeclinedPaymentWhenBankDeclinesIt() {
     bankAnswers(false);
 
-    PostPaymentResponse payment = service.processPayment(request());
+    PostPaymentResponse payment = service.processPayment(request(), CLIENT_KEY);
 
     assertThat(payment.getStatus()).isEqualTo(PaymentStatus.DECLINED);
     assertThat(repository.get(payment.getId())).contains(payment);
@@ -66,7 +77,7 @@ class PaymentGatewayServiceTest {
   void shouldKeepOnlyLastFourDigitsWhenPaymentIsSaved() throws Exception {
     bankAnswers(true);
 
-    PostPaymentResponse payment = service.processPayment(request());
+    PostPaymentResponse payment = service.processPayment(request(), CLIENT_KEY);
 
     assertThat(payment.getCardNumberLastFour()).isEqualTo("8877");
     assertThat(payment.getExpiryMonth()).isEqualTo(4);
@@ -82,7 +93,7 @@ class PaymentGatewayServiceTest {
     when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
         .thenThrow(new BankTimeoutException("timeout", null));
 
-    PostPaymentResponse payment = service.processPayment(request());
+    PostPaymentResponse payment = service.processPayment(request(), CLIENT_KEY);
 
     assertThat(payment.getStatus()).isEqualTo(PaymentStatus.UNKNOWN);
     assertThat(repository.get(payment.getId())).contains(payment);
@@ -94,9 +105,51 @@ class PaymentGatewayServiceTest {
     when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
         .thenThrow(new BankUnavailableException("unavailable", null));
 
-    assertThatThrownBy(() -> service.processPayment(request()))
+    assertThatThrownBy(() -> service.processPayment(request(), CLIENT_KEY))
         .isInstanceOf(BankUnavailableException.class);
     verify(repository, never()).add(any());
+  }
+
+  @Test
+  @DisplayName("Should replay the payment without the bank when the key and body repeat")
+  void shouldReplayPaymentWithoutBankWhenKeyAndBodyRepeat() {
+    bankAnswers(true);
+
+    PostPaymentResponse first = service.processPayment(request(), CLIENT_KEY);
+    PostPaymentResponse second = service.processPayment(request(), CLIENT_KEY);
+
+    assertThat(second).isEqualTo(first);
+    verify(bankClient, times(1)).authorize(any(BankPaymentRequest.class), any(UUID.class));
+  }
+
+  @Test
+  @DisplayName("Should reject without the bank when the key repeats with a different body")
+  void shouldRejectWithoutBankWhenKeyRepeatsWithDifferentBody() {
+    bankAnswers(true);
+    service.processPayment(request(), CLIENT_KEY);
+    PostPaymentRequest other = request();
+    other.setAmount(new Amount(200, new Currency("GBP")));
+
+    assertThatThrownBy(() -> service.processPayment(other, CLIENT_KEY))
+        .isInstanceOf(InvalidIdempotencyKeyException.class);
+    verify(bankClient, times(1)).authorize(any(BankPaymentRequest.class), any(UUID.class));
+  }
+
+  @Test
+  @DisplayName("Should ask the bank again and update the payment when an unknown one is retried")
+  void shouldAskBankAgainAndUpdatePaymentWhenUnknownOneIsRetried() {
+    when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
+        .thenThrow(new BankTimeoutException("timeout", null))
+        .thenReturn(new BankPaymentResponse(true, "code"));
+
+    PostPaymentResponse unknown = service.processPayment(request(), CLIENT_KEY);
+    PostPaymentResponse retried = service.processPayment(request(), CLIENT_KEY);
+
+    assertThat(unknown.getStatus()).isEqualTo(PaymentStatus.UNKNOWN);
+    assertThat(retried.getId()).isEqualTo(unknown.getId());
+    assertThat(retried.getStatus()).isEqualTo(PaymentStatus.AUTHORIZED);
+    assertThat(repository.get(unknown.getId())).contains(retried);
+    verify(bankClient, times(2)).authorize(any(BankPaymentRequest.class), eq(unknown.getId()));
   }
 
   private void bankAnswers(boolean authorized) {
@@ -111,5 +164,11 @@ class PaymentGatewayServiceTest {
     request.setAmount(new Amount(100, new Currency("GBP")));
     request.setCvv(new CardCvv(CVV));
     return request;
+  }
+
+  private static PaymentProperties properties() {
+    PaymentProperties properties = new PaymentProperties();
+    properties.setIdempotencyTtl(Duration.ofHours(24));
+    return properties;
   }
 }

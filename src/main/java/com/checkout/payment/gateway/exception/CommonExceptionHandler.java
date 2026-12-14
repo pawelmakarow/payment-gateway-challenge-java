@@ -33,6 +33,13 @@ public class CommonExceptionHandler {
     return ResponseEntity.unprocessableEntity().body(new RejectedResponse(errors));
   }
 
+  @ExceptionHandler(InvalidIdempotencyKeyException.class)
+  public ResponseEntity<RejectedResponse> handleInvalidIdempotencyKey(
+      InvalidIdempotencyKeyException ex) {
+    return ResponseEntity.unprocessableEntity().body(new RejectedResponse(List.of(
+        new FieldError("idempotencyKey", "idempotencyKeyInvalid", ex.getMessage()))));
+  }
+
   @ExceptionHandler(BankUnavailableException.class)
   public ResponseEntity<PaymentErrorResponse> handleBankUnavailable(BankUnavailableException ex) {
     LOG.warn("Bank unavailable: {}", ex.getMessage());

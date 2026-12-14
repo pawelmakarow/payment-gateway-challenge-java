@@ -9,6 +9,7 @@ import com.checkout.payment.gateway.exception.EventProcessingException;
 import com.checkout.payment.gateway.model.PostPaymentRequest;
 import com.checkout.payment.gateway.model.PostPaymentResponse;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,10 +22,13 @@ public class PaymentGatewayService {
 
   private final PaymentsRepository paymentsRepository;
   private final BankClient bankClient;
+  private final IdempotencyKeysService idempotencyKeysService;
 
-  public PaymentGatewayService(PaymentsRepository paymentsRepository, BankClient bankClient) {
+  public PaymentGatewayService(PaymentsRepository paymentsRepository, BankClient bankClient,
+      IdempotencyKeysService idempotencyKeysService) {
     this.paymentsRepository = paymentsRepository;
     this.bankClient = bankClient;
+    this.idempotencyKeysService = idempotencyKeysService;
   }
 
   public PostPaymentResponse getPaymentById(UUID id) {
@@ -32,9 +36,17 @@ public class PaymentGatewayService {
     return paymentsRepository.get(id).orElseThrow(() -> new EventProcessingException("Invalid ID"));
   }
 
-  public PostPaymentResponse processPayment(PostPaymentRequest paymentRequest) {
+  public PostPaymentResponse processPayment(PostPaymentRequest paymentRequest,
+      String idempotencyKey) {
+    UUID paymentId = idempotencyKeysService.paymentIdFor(idempotencyKey, paymentRequest);
+    Optional<PostPaymentResponse> saved = paymentsRepository.get(paymentId);
+    if (saved.isPresent() && saved.get().getStatus() != PaymentStatus.UNKNOWN) {
+      LOG.debug("Payment {} is replayed as {}", paymentId, saved.get().getStatus());
+      return saved.get();
+    }
+
     PostPaymentResponse payment = new PostPaymentResponse();
-    payment.setId(UUID.randomUUID());
+    payment.setId(paymentId);
     payment.setStatus(authorize(paymentRequest, payment.getId()));
     payment.setCardNumberLastFour(paymentRequest.getCardNumber().getLastFour());
     payment.setExpiryMonth(paymentRequest.getExpiry().getMonth());
