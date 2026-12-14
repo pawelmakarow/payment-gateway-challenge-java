@@ -2,6 +2,8 @@ package com.checkout.payment.gateway.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
@@ -11,6 +13,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.checkout.payment.gateway.configuration.PaymentProperties;
+import com.checkout.payment.gateway.metrics.BankCallOutcome;
+import com.checkout.payment.gateway.metrics.PaymentMetrics;
 import com.checkout.payment.gateway.model.PostPaymentRequest;
 import com.checkout.payment.gateway.model.card.CardCvv;
 import com.checkout.payment.gateway.model.card.CardExpiry;
@@ -40,7 +44,9 @@ class BankClientTest {
   private final MockRestServiceServer bank = MockRestServiceServer.bindTo(restTemplate).build();
   private final IdempotencyKeysService keys = new IdempotencyKeysService(properties(),
       Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
-  private final BankClient bankClient = new BankClient(restTemplate, keys, "http://bank");
+  private final PaymentMetrics metrics = mock(PaymentMetrics.class);
+  private final BankClient bankClient =
+      new BankClient(restTemplate, keys, metrics, "http://bank");
 
   @Test
   @DisplayName("Should send the bank its own request format and key when a payment is authorized")
@@ -67,6 +73,22 @@ class BankClientTest {
     bank.verify();
     assertThat(response.isAuthorized()).isTrue();
     assertThat(response.getAuthorizationCode()).isEqualTo("0bb07405-6d44-4b50-a14f-7ae0beff13ad");
+    verify(metrics).recordBankCall(BankCallOutcome.AUTHORIZED);
+  }
+
+  @Test
+  @DisplayName("Should count a declined bank call when the bank declines the payment")
+  void shouldCountDeclinedBankCallWhenBankDeclinesPayment() {
+    bank.expect(requestTo("http://bank/payments"))
+        .andRespond(withSuccess("""
+            { "authorized": false, "authorization_code": "" }
+            """, MediaType.APPLICATION_JSON));
+
+    BankPaymentResponse response =
+        bankClient.authorize(BankPaymentRequest.from(request()), PAYMENT_ID);
+
+    assertThat(response.isAuthorized()).isFalse();
+    verify(metrics).recordBankCall(BankCallOutcome.DECLINED);
   }
 
   @Test
@@ -77,6 +99,7 @@ class BankClientTest {
 
     assertThatThrownBy(() -> bankClient.authorize(BankPaymentRequest.from(request()), PAYMENT_ID))
         .isInstanceOf(BankUnavailableException.class);
+    verify(metrics).recordBankCall(BankCallOutcome.UNAVAILABLE);
   }
 
   @Test
@@ -87,6 +110,7 @@ class BankClientTest {
 
     assertThatThrownBy(() -> bankClient.authorize(BankPaymentRequest.from(request()), PAYMENT_ID))
         .isInstanceOf(BankTimeoutException.class);
+    verify(metrics).recordBankCall(BankCallOutcome.TIMEOUT);
   }
 
   private static PaymentProperties properties() {

@@ -20,15 +20,31 @@ class PaymentMetricsTest {
   void shouldCountOnePaymentTaggedWithItsStatusWhenOutcomeIsRecorded(PaymentStatus status) {
     LongCounter payments = mock(LongCounter.class);
 
-    new PaymentMetrics(payments).record(status);
+    new PaymentMetrics(payments, mock(LongCounter.class)).record(status);
 
     verify(payments).add(1, Attributes.of(PaymentMetrics.STATUS, status.getName()));
+  }
+
+  @ParameterizedTest
+  @EnumSource(BankCallOutcome.class)
+  @DisplayName("Should count one bank call tagged with its outcome when a bank call is recorded")
+  void shouldCountOneBankCallTaggedWithItsOutcomeWhenBankCallIsRecorded(
+      BankCallOutcome outcome) {
+    LongCounter bankCalls = mock(LongCounter.class);
+
+    new PaymentMetrics(mock(LongCounter.class), bankCalls).recordBankCall(outcome);
+
+    verify(bankCalls).add(1, Attributes.of(PaymentMetrics.OUTCOME, outcome.getName()));
   }
 
   @Test
   @DisplayName("Should record without failing when no OpenTelemetry agent is attached")
   void shouldRecordWithoutFailingWhenNoOpenTelemetryAgentIsAttached() {
-    assertThatCode(() -> new PaymentMetrics().record(PaymentStatus.AUTHORIZED))
-        .doesNotThrowAnyException();
+    PaymentMetrics metrics = new PaymentMetrics();
+
+    assertThatCode(() -> {
+      metrics.record(PaymentStatus.AUTHORIZED);
+      metrics.recordBankCall(BankCallOutcome.AUTHORIZED);
+    }).doesNotThrowAnyException();
   }
 }
