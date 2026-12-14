@@ -35,7 +35,7 @@ Each pull request gets a bot comment with a **Deploy** checkbox. Ticking it depl
 
 - the gateway and its own bank simulator run from `compose.deploy.yaml`, joined to the opserve observability stack;
 - the public instance serves the API; its opserve portal shows metrics, logs and traces;
-- the instance's domain lives in the `PUBLIC_DOMAIN` repository variable, not in the code.
+- the instance's domain lives in the `PUBLIC_DOMAIN` repository secret, not in the code.
 
 The `deploy` workflow also runs by hand from the Actions tab.
 

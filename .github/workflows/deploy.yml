@@ -44,7 +44,6 @@ jobs:
       cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
-      PUBLIC_DOMAIN: ${{ vars.PUBLIC_DOMAIN }}
     steps:
       - uses: actions/checkout@v7
       - name: Pick the commit and require a green ci run
@@ -60,6 +59,7 @@ jobs:
         working-directory: app
         env:
           REVISION: ${{ steps.target.outputs.sha }}
+          PUBLIC_DOMAIN: ${{ secrets.PUBLIC_DOMAIN }}
         run: docker compose -f compose.deploy.yaml up -d --build
       - name: Verify the running revision
         env:
