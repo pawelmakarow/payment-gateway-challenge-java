@@ -18,6 +18,17 @@ docker compose up -d && ./gradlew integrationTest # against the bank simulator
 
 `integrationTest` reads `BANK_URL` (default `http://localhost:8080`).
 
+## Telemetry
+
+`bootRun` attaches the OpenTelemetry Java agent. Export is off by default. To send metrics, traces and logs to an OTLP collector:
+
+```sh
+OTEL_SDK_DISABLED=false \
+OTEL_SERVICE_NAME=payment-gateway \
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
+./gradlew bootRun
+```
+
 ## Design decisions
 
 **Full card number in `POST /authorize`**: __to comply with the requirements__
