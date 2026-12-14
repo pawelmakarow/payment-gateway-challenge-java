@@ -27,6 +27,12 @@ public class PaymentGatewayController {
   }
 
   @GetMapping("/payment/{id}")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "The saved payment",
+          content = @Content(schema = @Schema(implementation = PostPaymentResponse.class))),
+      @ApiResponse(responseCode = "404", description = "No payment with this id",
+          content = @Content)
+  })
   public ResponseEntity<PostPaymentResponse> getPostPaymentEventById(@PathVariable UUID id) {
     return new ResponseEntity<>(paymentGatewayService.getPaymentById(id), HttpStatus.OK);
   }
