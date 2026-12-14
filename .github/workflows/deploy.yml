@@ -1,0 +1,93 @@
+name: deploy
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  issue_comment:
+    types: [edited]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offer:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, netcup]
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Offer the Deploy checkbox
+        run: python3 .github/scripts/deploy_comment.py offer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+      github.event.comment.user.login == 'github-actions[bot]' &&
+      startsWith(github.event.comment.body, '<!-- deploy -->') &&
+      contains(github.event.comment.body, '- [x]'))
+    runs-on: [self-hosted, netcup]
+    environment: netcup
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: deploy-netcup
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pick the commit and require a green ci run
+        id: target
+        run: python3 .github/scripts/deploy_comment.py target
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          path: app
+      - name: Require the opserve network
+        run: docker network inspect opserve > /dev/null
+      - name: Start the gateway and its bank simulator
+        working-directory: app
+        env:
+          REVISION: ${{ steps.target.outputs.sha }}
+        run: docker compose -f compose.deploy.yaml up -d --build
+      - name: Verify the running revision
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          revision=$(docker inspect payment-gateway-gateway-1 --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')
+          if [ "$revision" != "$SHA" ]; then echo "::error::Running $revision, expected $SHA"; exit 1; fi
+      - name: Smoke test
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          curl -fsS --retry 30 --retry-connrefused --retry-all-errors --retry-delay 2 \
+            -H 'Content-Type: application/json' -H "Idempotency-Key: deploy-$SHA-$GITHUB_RUN_ID" \
+            -d '{"cardNumber":"2222405343248877","expiry":{"month":4,"year":2099},"amount":{"value":100,"currency":"GBP"},"cvv":"123"}' \
+            http://127.0.0.1:8090/authorize | grep -F '"status":"Authorized"'
+      - name: Publish the deployed badge
+        continue-on-error: true
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          cd "$RUNNER_TEMP" && rm -rf badges
+          git clone -q --depth 1 --branch badges "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" badges
+          cd badges
+          printf '{"schemaVersion":1,"label":"deployed","message":"%s","color":"blue"}\n' "${SHA::7}" > deployed.json
+          git add deployed.json
+          git diff --cached --quiet || git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "deployed: ${SHA::7}"
+          git push -q origin HEAD:badges
+      - name: Report on the pull request
+        if: always() && github.event_name == 'issue_comment'
+        env:
+          RESULT: ${{ job.status }}
+        run: python3 .github/scripts/deploy_comment.py result

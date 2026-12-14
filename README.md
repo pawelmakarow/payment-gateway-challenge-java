@@ -1,4 +1,4 @@
-[![ci](https://github.com/pawelmakarow/payment-gateway-challenge-java/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pawelmakarow/payment-gateway-challenge-java/actions/workflows/ci.yml?query=branch%3Amain) ![coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/pawelmakarow/payment-gateway-challenge-java/badges/coverage.json) ![Java 17](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white) ![Spring Boot 3.1](https://img.shields.io/badge/Spring_Boot-3.1-6DB33F?logo=springboot&logoColor=white)
+[![ci](https://github.com/pawelmakarow/payment-gateway-challenge-java/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pawelmakarow/payment-gateway-challenge-java/actions/workflows/ci.yml?query=branch%3Amain) ![coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/pawelmakarow/payment-gateway-challenge-java/badges/coverage.json) [![deployed](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/pawelmakarow/payment-gateway-challenge-java/badges/deployed.json)](https://github.com/pawelmakarow/payment-gateway-challenge-java/deployments/netcup) ![Java 17](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white) ![Spring Boot 3.1](https://img.shields.io/badge/Spring_Boot-3.1-6DB33F?logo=springboot&logoColor=white)
 
 # Payment Gateway
 
@@ -29,6 +29,16 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
 ./gradlew bootRun
 ```
 
+## Deploy
+
+Each pull request gets a bot comment with a **Deploy** checkbox. Ticking it deploys the pull request's head commit to the VPS, once `ci` passed for it:
+
+- the gateway and its own bank simulator run from `compose.deploy.yaml`, joined to the opserve observability stack;
+- public site: https://paymentgateway.ishow.fyi;
+- metrics, logs and traces: https://o.paymentgateway.ishow.fyi.
+
+The `deploy` workflow also runs by hand from the Actions tab.
+
 ## Design decisions
 
 - **Full card number in `POST /authorize`**: _to comply with the requirements_
@@ -51,6 +61,9 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
 - **OpenTelemetry agent**: _to get metrics, traces and logs without code_
   - HTTP and JVM metrics, traces and logs, exported over OTLP; off by default.
   - With the agent, every console log line carries its `trace_id` and `span_id`.
+- **Deploy from a pull request**: _to check a change on a real host before it merges_
+  - Only a commit with a green `ci` run deploys; the deploy fails unless the new revision runs and authorizes a payment.
+  - A simpler copy of the hello-service flow: one workflow, no rollback.
 - **Business metrics**: _to see outcomes that HTTP status codes hide_
   - `payments.authorize` by `status`: Authorized and Declined both answer 201.
   - `bank.authorize` by `outcome`: Authorized, Declined, Timeout or Unavailable.

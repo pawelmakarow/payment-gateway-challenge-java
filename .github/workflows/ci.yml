@@ -49,9 +49,10 @@ jobs:
         run: |
           colour=red
           if [ "$PERCENT" -ge 80 ]; then colour=brightgreen; elif [ "$PERCENT" -ge 50 ]; then colour=yellow; fi
-          cd "$RUNNER_TEMP"
-          git init -q badges && cd badges
+          cd "$RUNNER_TEMP" && rm -rf badges
+          git clone -q --depth 1 --branch badges "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" badges
+          cd badges
           printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"%s"}\n' "$PERCENT" "$colour" > coverage.json
           git add coverage.json
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "coverage: $PERCENT%"
-          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" HEAD:badges
+          git diff --cached --quiet || git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "coverage: $PERCENT%"
+          git push -q origin HEAD:badges

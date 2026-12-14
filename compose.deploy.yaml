@@ -1,0 +1,36 @@
+name: payment-gateway
+
+services:
+  gateway:
+    build:
+      context: .
+      args: [REVISION]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      BANK_URL: http://bank-simulator:8080
+      OTEL_SDK_DISABLED: "false"
+      OTEL_SERVICE_NAME: payment-gateway
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_METRIC_EXPORT_INTERVAL: "15000"
+    labels:
+      opserve.enable: "true"
+      opserve.name: payment-gateway
+      opserve.port: "8090"
+      opserve.openapi: /v3/api-docs
+      opserve.domain: paymentgateway.ishow.fyi
+    networks: [default, opserve]
+    depends_on: [bank-simulator]
+
+  bank-simulator:
+    image: bbyars/mountebank:2.8.1
+    restart: unless-stopped
+    command: --configfile /imposters/bank_simulator.ejs --allowInjection
+    volumes:
+      - ./imposters:/imposters:ro
+
+networks:
+  opserve:
+    external: true
