@@ -202,6 +202,18 @@ class PaymentGatewayControllerTest {
   }
 
   @Test
+  @DisplayName("Should answer 422 Rejected without the bank when the idempotency key is blank")
+  void shouldAnswer422RejectedWithoutBankWhenIdempotencyKeyIsBlank() throws Exception {
+    mvc.perform(MockMvcRequestBuilders.post("/authorize")
+            .header(IDEMPOTENCY_KEY, "   ")
+            .contentType(MediaType.APPLICATION_JSON).content(validRequest(100)))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.status").value(PaymentStatus.REJECTED.getName()))
+        .andExpect(jsonPath("$.errors[0].field").value("idempotencyKey"));
+    verify(bankClient, never()).authorize(any(BankPaymentRequest.class), any(UUID.class));
+  }
+
+  @Test
   @DisplayName("Should answer the same payment once more when the key and body repeat")
   void shouldAnswerSamePaymentOnceMoreWhenKeyAndBodyRepeat() throws Exception {
     when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
