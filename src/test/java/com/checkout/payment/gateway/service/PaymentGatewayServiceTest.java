@@ -3,6 +3,7 @@ package com.checkout.payment.gateway.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -24,6 +25,7 @@ import com.checkout.payment.gateway.model.money.Amount;
 import com.checkout.payment.gateway.model.money.Currency;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -45,6 +47,7 @@ class PaymentGatewayServiceTest {
 
     assertThat(payment.getStatus()).isEqualTo(PaymentStatus.AUTHORIZED);
     assertThat(repository.get(payment.getId())).contains(payment);
+    verify(bankClient).authorize(any(BankPaymentRequest.class), eq(payment.getId()));
   }
 
   @Test
@@ -76,7 +79,7 @@ class PaymentGatewayServiceTest {
   @Test
   @DisplayName("Should save an unknown payment when the bank does not answer in time")
   void shouldSaveUnknownPaymentWhenBankDoesNotAnswerInTime() {
-    when(bankClient.authorize(any(BankPaymentRequest.class)))
+    when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
         .thenThrow(new BankTimeoutException("timeout", null));
 
     PostPaymentResponse payment = service.processPayment(request());
@@ -88,7 +91,7 @@ class PaymentGatewayServiceTest {
   @Test
   @DisplayName("Should save nothing when the bank is unavailable")
   void shouldSaveNothingWhenBankIsUnavailable() {
-    when(bankClient.authorize(any(BankPaymentRequest.class)))
+    when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
         .thenThrow(new BankUnavailableException("unavailable", null));
 
     assertThatThrownBy(() -> service.processPayment(request()))
@@ -97,7 +100,7 @@ class PaymentGatewayServiceTest {
   }
 
   private void bankAnswers(boolean authorized) {
-    when(bankClient.authorize(any(BankPaymentRequest.class)))
+    when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
         .thenReturn(new BankPaymentResponse(authorized, authorized ? "code" : ""));
   }
 

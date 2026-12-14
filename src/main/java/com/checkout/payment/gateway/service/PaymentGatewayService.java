@@ -49,7 +49,7 @@ public class PaymentGatewayService {
   private PaymentStatus authorize(PostPaymentRequest paymentRequest, UUID paymentId) {
     try {
       BankPaymentResponse bankResponse =
-          bankClient.authorize(BankPaymentRequest.from(paymentRequest));
+          bankClient.authorize(BankPaymentRequest.from(paymentRequest), paymentId);
       return bankResponse.isAuthorized() ? PaymentStatus.AUTHORIZED : PaymentStatus.DECLINED;
     } catch (BankTimeoutException e) {
       LOG.warn("Payment {} is unknown: {}", paymentId, e.getMessage());
