@@ -54,6 +54,7 @@ public class PaymentGatewayController {
   })
   public ResponseEntity<AuthorizeResponse> authorize(
       @Valid @RequestBody PostPaymentRequest paymentRequest) {
-    return new ResponseEntity<>(HttpStatus.NOT_IMPLEMENTED);
+    return new ResponseEntity<>(paymentGatewayService.processPayment(paymentRequest),
+        HttpStatus.CREATED);
   }
 }
