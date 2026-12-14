@@ -1,3 +1,5 @@
+[![ci](https://github.com/pawelmakarow/payment-gateway-challenge-java/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pawelmakarow/payment-gateway-challenge-java/actions/workflows/ci.yml?query=branch%3Amain) ![coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/pawelmakarow/payment-gateway-challenge-java/badges/coverage.json) ![Java 17](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white) ![Spring Boot 3.1](https://img.shields.io/badge/Spring_Boot-3.1-6DB33F?logo=springboot&logoColor=white)
+
 # Instructions for candidates
 
 This is the Java version of the Payment Gateway challenge. If you haven't already read this [README.md](https://github.com/cko-recruitment/) on the details of this exercise, please do so now.
