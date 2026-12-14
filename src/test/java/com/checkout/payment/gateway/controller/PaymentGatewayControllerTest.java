@@ -100,7 +100,7 @@ class PaymentGatewayControllerTest {
   @Test
   @DisplayName("Should save and return the payment when the bank authorizes it")
   void shouldSaveAndReturnPaymentWhenBankAuthorizesIt() throws Exception {
-    when(bankClient.authorize(any(BankPaymentRequest.class)))
+    when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
         .thenReturn(new BankPaymentResponse(true, "code"));
     String request = """
         {
@@ -130,7 +130,7 @@ class PaymentGatewayControllerTest {
   @Test
   @DisplayName("Should answer 503 Error when the bank is unavailable")
   void shouldAnswer503ErrorWhenBankIsUnavailable() throws Exception {
-    when(bankClient.authorize(any(BankPaymentRequest.class)))
+    when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
         .thenThrow(new BankUnavailableException("unavailable", null));
     String request = """
         {
@@ -151,7 +151,7 @@ class PaymentGatewayControllerTest {
   @Test
   @DisplayName("Should answer 202 Unknown and keep the payment when the bank times out")
   void shouldAnswer202UnknownAndKeepPaymentWhenBankTimesOut() throws Exception {
-    when(bankClient.authorize(any(BankPaymentRequest.class)))
+    when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
         .thenThrow(new BankTimeoutException("timeout", null));
     String request = """
         {
