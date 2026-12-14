@@ -66,7 +66,7 @@ def target():
 def result():
     pr, sha = pull_request()
     if env["RESULT"] == "success":
-        status = f"✅ **Live:** `{sha[:7]}` at https://paymentgateway.ishow.fyi"
+        status = f"✅ **Live** on the public instance: `{sha[:7]}`"
     else:
         status = f"❌ **Deploy failed:** `{sha[:7]}`"
     comment(pr, [f"- {status} · [view run]({RUN})", deploy_box(sha)])

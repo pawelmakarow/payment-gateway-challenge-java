@@ -34,8 +34,8 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
 Each pull request gets a bot comment with a **Deploy** checkbox. Ticking it deploys the pull request's head commit to the VPS, once `ci` passed for it:
 
 - the gateway and its own bank simulator run from `compose.deploy.yaml`, joined to the opserve observability stack;
-- public site: https://paymentgateway.ishow.fyi;
-- metrics, logs and traces: https://o.paymentgateway.ishow.fyi.
+- the public instance serves the API; its opserve portal shows metrics, logs and traces;
+- the instance's domain lives in the `PUBLIC_DOMAIN` repository variable, not in the code.
 
 The `deploy` workflow also runs by hand from the Actions tab.
 
