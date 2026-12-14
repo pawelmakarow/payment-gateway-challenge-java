@@ -1,15 +1,27 @@
 package com.checkout.payment.gateway.model;
 
+import com.checkout.payment.gateway.model.card.CardCvv;
+import com.checkout.payment.gateway.model.card.CardExpiry;
+import com.checkout.payment.gateway.model.card.CardNumber;
+import com.checkout.payment.gateway.model.money.Amount;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import java.io.Serializable;
 
 public class PostPaymentRequest implements Serializable {
 
+  @NotNull(message = "Card number is required")
+  @Valid
   private CardNumber cardNumber;
-  private int expiryMonth;
-  private int expiryYear;
-  private String currency;
-  private int amount;
+  @NotNull(message = "Expiry is required")
+  @Valid
+  private CardExpiry expiry;
+  @NotNull(message = "Amount is required")
+  @Valid
+  private Amount amount;
+  @NotNull(message = "CVV is required")
+  @Valid
   private CardCvv cvv;
 
   public CardNumber getCardNumber() {
@@ -20,35 +32,19 @@ public class PostPaymentRequest implements Serializable {
     this.cardNumber = cardNumber;
   }
 
-  public int getExpiryMonth() {
-    return expiryMonth;
+  public CardExpiry getExpiry() {
+    return expiry;
   }
 
-  public void setExpiryMonth(int expiryMonth) {
-    this.expiryMonth = expiryMonth;
+  public void setExpiry(CardExpiry expiry) {
+    this.expiry = expiry;
   }
 
-  public int getExpiryYear() {
-    return expiryYear;
-  }
-
-  public void setExpiryYear(int expiryYear) {
-    this.expiryYear = expiryYear;
-  }
-
-  public String getCurrency() {
-    return currency;
-  }
-
-  public void setCurrency(String currency) {
-    this.currency = currency;
-  }
-
-  public int getAmount() {
+  public Amount getAmount() {
     return amount;
   }
 
-  public void setAmount(int amount) {
+  public void setAmount(Amount amount) {
     this.amount = amount;
   }
 
@@ -62,16 +58,17 @@ public class PostPaymentRequest implements Serializable {
 
   @JsonProperty("expiry_date")
   public String getExpiryDate() {
-    return String.format("%d/%d", expiryMonth, expiryYear);
+    if (expiry == null) {
+      return null;
+    }
+    return String.format("%d/%d", expiry.getMonth(), expiry.getYear());
   }
 
   @Override
   public String toString() {
     return "PostPaymentRequest{" +
         "cardNumber=" + cardNumber +
-        ", expiryMonth=" + expiryMonth +
-        ", expiryYear=" + expiryYear +
-        ", currency='" + currency + '\'' +
+        ", expiry=" + expiry +
         ", amount=" + amount +
         ", cvv=" + cvv +
         '}';

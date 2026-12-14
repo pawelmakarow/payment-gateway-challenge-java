@@ -12,10 +12,8 @@ class PostPaymentRequestTest {
   private static final String REQUEST = """
       {
         "cardNumber": "1111111111111111",
-        "expiryMonth": 4,
-        "expiryYear": 2027,
-        "currency": "GBP",
-        "amount": 100,
+        "expiry": { "month": 4, "year": 2027 },
+        "amount": { "value": 100, "currency": "GBP" },
         "cvv": "123"
       }
       """;

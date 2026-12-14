@@ -1,6 +1,7 @@
 package com.checkout.payment.gateway.model;
 
 import com.checkout.payment.gateway.enums.PaymentStatus;
+import com.checkout.payment.gateway.model.money.Amount;
 import java.util.UUID;
 
 public class PostPaymentResponse implements AuthorizeResponse {
@@ -9,8 +10,7 @@ public class PostPaymentResponse implements AuthorizeResponse {
   private String cardNumberLastFour;
   private int expiryMonth;
   private int expiryYear;
-  private String currency;
-  private int amount;
+  private Amount amount;
 
 
   public UUID getId() {
@@ -53,19 +53,11 @@ public class PostPaymentResponse implements AuthorizeResponse {
     this.expiryYear = expiryYear;
   }
 
-  public String getCurrency() {
-    return currency;
-  }
-
-  public void setCurrency(String currency) {
-    this.currency = currency;
-  }
-
-  public int getAmount() {
+  public Amount getAmount() {
     return amount;
   }
 
-  public void setAmount(int amount) {
+  public void setAmount(Amount amount) {
     this.amount = amount;
   }
 
@@ -77,7 +69,6 @@ public class PostPaymentResponse implements AuthorizeResponse {
         ", cardNumberLastFour=" + cardNumberLastFour +
         ", expiryMonth=" + expiryMonth +
         ", expiryYear=" + expiryYear +
-        ", currency='" + currency + '\'' +
         ", amount=" + amount +
         '}';
   }
