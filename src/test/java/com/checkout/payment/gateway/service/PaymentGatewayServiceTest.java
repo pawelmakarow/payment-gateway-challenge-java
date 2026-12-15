@@ -36,6 +36,8 @@ import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class PaymentGatewayServiceTest {
 
@@ -156,6 +158,41 @@ class PaymentGatewayServiceTest {
     assertThat(retried.getStatus()).isEqualTo(PaymentStatus.AUTHORIZED);
     assertThat(repository.get(unknown.getId())).contains(retried);
     verify(bankClient, times(2)).authorize(any(BankPaymentRequest.class), eq(unknown.getId()));
+  }
+
+  @ParameterizedTest
+  @EnumSource(names = {"AUTHORIZED", "DECLINED"})
+  @DisplayName("Should keep the final payment when a simultaneous request times out later")
+  void shouldKeepFinalPaymentWhenSimultaneousRequestTimesOutLater(PaymentStatus status) {
+    when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
+        .thenAnswer(call -> {
+          service.processPayment(request(), CLIENT_KEY);
+          throw new BankTimeoutException("timeout", null);
+        })
+        .thenReturn(new BankPaymentResponse(status == PaymentStatus.AUTHORIZED, "code"));
+
+    PostPaymentResponse payment = service.processPayment(request(), CLIENT_KEY);
+
+    assertThat(payment.getStatus()).isEqualTo(status);
+    assertThat(repository.get(payment.getId())).contains(payment);
+    verify(metrics).record(status);
+    verify(metrics, never()).record(PaymentStatus.UNKNOWN);
+  }
+
+  @Test
+  @DisplayName("Should count the payment once when two simultaneous requests are authorized")
+  void shouldCountPaymentOnceWhenTwoSimultaneousRequestsAreAuthorized() {
+    when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
+        .thenAnswer(call -> {
+          service.processPayment(request(), CLIENT_KEY);
+          return new BankPaymentResponse(true, "code");
+        })
+        .thenReturn(new BankPaymentResponse(true, "code"));
+
+    service.processPayment(request(), CLIENT_KEY);
+
+    verify(bankClient, times(2)).authorize(any(BankPaymentRequest.class), any(UUID.class));
+    verify(metrics, times(1)).record(PaymentStatus.AUTHORIZED);
   }
 
   private void bankAnswers(boolean authorized) {

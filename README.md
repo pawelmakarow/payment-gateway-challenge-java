@@ -50,6 +50,7 @@ The `deploy` workflow also runs by hand from the Actions tab.
 - **Idempotency keys on the client and bank side**: _to make retries safe_
   - The same client key never creates a second payment.
   - The bank sees the same key for the same payment; the client's key is never sent to the bank.
+  - Simultaneous requests with the same key may each reach the bank, with the same bank key; a final result is never overwritten.
 - **CI**: _to maintain quality and catch regressions on each PR_
   - Every push runs unit tests with coverage, and integration tests.
 - **Integration tests**: _to prove end-to-end integration with the bank_

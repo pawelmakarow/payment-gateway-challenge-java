@@ -35,7 +35,7 @@ class PaymentsRepositoryLoggingTest {
         .contains("INFO")
         .contains("PaymentsRepository.add(..) request: [PostPaymentResponse(id=" + payment.getId())
         .contains("cardNumberLastFour=8877")
-        .contains("PaymentsRepository.add(..) response: null");
+        .contains("PaymentsRepository.add(..) response: PostPaymentResponse(id=" + payment.getId());
   }
 
   @Test
