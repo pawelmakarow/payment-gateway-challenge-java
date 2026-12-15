@@ -28,6 +28,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -137,6 +138,53 @@ class PaymentGatewayControllerTest {
         .andExpect(jsonPath("$.errors[0].errorMessage").value("Amount value is required"));
     verify(bankClient, never()).authorize(any(BankPaymentRequest.class), any(UUID.class));
     verify(paymentMetrics).record(PaymentStatus.REJECTED);
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {
+      "amount | 4   | 10.99",
+      "amount | 4   | \"abc\"",
+      "amount | 4   | true",
+      "expiry | 4.5 | 100"
+  })
+  @DisplayName("Should answer 422 Rejected without the bank when a field has the wrong type")
+  void shouldAnswer422RejectedWithoutBankWhenFieldHasWrongType(String field, String month,
+      String amount) throws Exception {
+    String request = """
+        {
+          "cardNumber": "2222405343248877",
+          "expiry": { "month": %s, "year": 2099 },
+          "amount": { "value": %s, "currency": "GBP" },
+          "cvv": "123"
+        }
+        """.formatted(month, amount);
+
+    mvc.perform(MockMvcRequestBuilders.post("/authorize")
+            .header(IDEMPOTENCY_KEY, UUID.randomUUID().toString())
+            .contentType(MediaType.APPLICATION_JSON).content(request))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(content().json("""
+            {
+              "status": "Rejected",
+              "errors": [{
+                "field": "%s",
+                "errorCode": "%sInvalid",
+                "errorMessage": "Value has the wrong type"
+              }]
+            }
+            """.formatted(field, field), true));
+    verify(bankClient, never()).authorize(any(BankPaymentRequest.class), any(UUID.class));
+    verify(paymentMetrics).record(PaymentStatus.REJECTED);
+  }
+
+  @Test
+  @DisplayName("Should answer 400 when the request is not valid JSON")
+  void shouldAnswer400WhenRequestIsNotValidJson() throws Exception {
+    mvc.perform(MockMvcRequestBuilders.post("/authorize")
+            .header(IDEMPOTENCY_KEY, UUID.randomUUID().toString())
+            .contentType(MediaType.APPLICATION_JSON).content("{ \"amount\": { \"value\": 100 oops"))
+        .andExpect(status().isBadRequest());
+    verify(bankClient, never()).authorize(any(BankPaymentRequest.class), any(UUID.class));
   }
 
   @Test
