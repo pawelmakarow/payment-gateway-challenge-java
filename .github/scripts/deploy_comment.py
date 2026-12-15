@@ -6,6 +6,7 @@ import urllib.request
 env = os.environ
 API = f"{env['GITHUB_API_URL']}/repos/{env['GITHUB_REPOSITORY']}"
 RUN = f"{env['GITHUB_SERVER_URL']}/{env['GITHUB_REPOSITORY']}/actions/runs/{env['GITHUB_RUN_ID']}"
+DEPLOY = f"{env['GITHUB_SERVER_URL']}/{env['GITHUB_REPOSITORY']}/actions/workflows/deploy.yml"
 MARKER = "<!-- deploy -->"
 BOT = "github-actions[bot]"
 
@@ -67,9 +68,11 @@ def result():
     pr, sha = pull_request()
     if env["RESULT"] == "success":
         status = f"✅ **Live** on the public instance: `{sha[:7]}`"
+        next_step = f"- ↩️ **Roll back:** [run the deploy workflow]({DEPLOY}) on `main`"
     else:
         status = f"❌ **Deploy failed:** `{sha[:7]}`"
-    comment(pr, [f"- {status} · [view run]({RUN})", deploy_box(sha)])
+        next_step = deploy_box(sha)
+    comment(pr, [f"- {status} · [view run]({RUN})", next_step])
 
 
 {"offer": offer, "target": target, "result": result}[sys.argv[1]]()
