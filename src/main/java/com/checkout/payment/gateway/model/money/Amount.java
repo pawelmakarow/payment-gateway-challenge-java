@@ -9,19 +9,20 @@ import java.io.Serializable;
 import java.util.Objects;
 
 public final class Amount implements Serializable {
+  @NotNull(message = "Amount value is required")
   @PositiveOrZero(message = "Amount must not be negative")
-  private final long value;
+  private final Long value;
   @NotNull(message = "Currency is required")
   @SupportedCurrency
   private final Currency currency;
 
   @JsonCreator
-  public Amount(@JsonProperty("value") long value, @JsonProperty("currency") Currency currency) {
+  public Amount(@JsonProperty("value") Long value, @JsonProperty("currency") Currency currency) {
     this.value = value;
     this.currency = currency;
   }
 
-  public long getValue() {
+  public Long getValue() {
     return value;
   }
 
@@ -32,7 +33,7 @@ public final class Amount implements Serializable {
   @Override
   public boolean equals(Object other) {
     return other instanceof Amount amount
-        && value == amount.value && Objects.equals(currency, amount.currency);
+        && Objects.equals(value, amount.value) && Objects.equals(currency, amount.currency);
   }
 
   @Override

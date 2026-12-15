@@ -99,7 +99,7 @@ class BankClientLoggingTest {
     PostPaymentRequest request = new PostPaymentRequest();
     request.setCardNumber(new CardNumber(CARD_NUMBER));
     request.setExpiry(new CardExpiry(4, 2099));
-    request.setAmount(new Amount(100, new Currency("GBP")));
+    request.setAmount(new Amount(100L, new Currency("GBP")));
     request.setCvv(new CardCvv("123"));
     return request;
   }

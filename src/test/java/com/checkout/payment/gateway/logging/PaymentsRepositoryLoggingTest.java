@@ -69,7 +69,7 @@ class PaymentsRepositoryLoggingTest {
     payment.setCardNumberLastFour("8877");
     payment.setExpiryMonth(4);
     payment.setExpiryYear(2099);
-    payment.setAmount(new Amount(100, new Currency("GBP")));
+    payment.setAmount(new Amount(100L, new Currency("GBP")));
     return payment;
   }
 }

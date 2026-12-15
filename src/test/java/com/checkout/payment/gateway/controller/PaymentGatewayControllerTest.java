@@ -27,6 +27,8 @@ import com.jayway.jsonpath.JsonPath;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -56,7 +58,7 @@ class PaymentGatewayControllerTest {
   void shouldReturnSavedPaymentWhenItsIdExists() throws Exception {
     PostPaymentResponse payment = new PostPaymentResponse();
     payment.setId(UUID.randomUUID());
-    payment.setAmount(new Amount(10, new Currency("USD")));
+    payment.setAmount(new Amount(10L, new Currency("USD")));
     payment.setStatus(PaymentStatus.AUTHORIZED);
     payment.setExpiryMonth(12);
     payment.setExpiryYear(2024);
@@ -104,6 +106,36 @@ class PaymentGatewayControllerTest {
             .value("cardNumberInvalid"))
         .andExpect(jsonPath("$.errors[?(@.field == 'cvv')].errorCode").value("cvvInvalid"))
         .andExpect(content().string(not(containsString("1234"))));
+    verify(paymentMetrics).record(PaymentStatus.REJECTED);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {
+      "{ \"currency\": \"GBP\" }",
+      "{ \"value\": null, \"currency\": \"GBP\" }",
+      "{ \"value\": \"\", \"currency\": \"GBP\" }"
+  })
+  @DisplayName("Should answer 422 Rejected without the bank when the amount value is missing")
+  void shouldAnswer422RejectedWithoutBankWhenAmountValueIsMissing(String amount)
+      throws Exception {
+    String request = """
+        {
+          "cardNumber": "2222405343248877",
+          "expiry": { "month": 4, "year": 2099 },
+          "amount": %s,
+          "cvv": "123"
+        }
+        """.formatted(amount);
+
+    mvc.perform(MockMvcRequestBuilders.post("/authorize")
+            .header(IDEMPOTENCY_KEY, UUID.randomUUID().toString())
+            .contentType(MediaType.APPLICATION_JSON).content(request))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.status").value(PaymentStatus.REJECTED.getName()))
+        .andExpect(jsonPath("$.errors.length()").value(1))
+        .andExpect(jsonPath("$.errors[0].field").value("amount"))
+        .andExpect(jsonPath("$.errors[0].errorMessage").value("Amount value is required"));
+    verify(bankClient, never()).authorize(any(BankPaymentRequest.class), any(UUID.class));
     verify(paymentMetrics).record(PaymentStatus.REJECTED);
   }
 
