@@ -33,7 +33,7 @@ class PaymentsRepositoryLoggingTest {
 
     assertThat(output.getOut())
         .contains("INFO")
-        .contains("PaymentsRepository.add(..) request: [GetPaymentResponse{id=" + payment.getId())
+        .contains("PaymentsRepository.add(..) request: [PostPaymentResponse(id=" + payment.getId())
         .contains("cardNumberLastFour=8877")
         .contains("PaymentsRepository.add(..) response: null");
   }

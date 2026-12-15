@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 FROM eclipse-temurin:17-jdk AS build
 WORKDIR /workspace
-COPY gradlew settings.gradle build.gradle ./
+COPY gradlew settings.gradle build.gradle lombok.config ./
 COPY gradle/ gradle/
 COPY src/ src/
 RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon -q bootJar

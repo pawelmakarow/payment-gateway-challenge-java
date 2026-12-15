@@ -55,8 +55,8 @@ class BankClientLoggingTest {
 
     assertThat(output.getOut())
         .contains("INFO")
-        .contains("BankClient.authorize(..) request: [BankPaymentRequest{")
-        .contains("BankClient.authorize(..) response: BankPaymentResponse{authorized=true");
+        .contains("BankClient.authorize(..) request: [BankPaymentRequest(")
+        .contains("BankClient.authorize(..) response: BankPaymentResponse(authorized=true");
   }
 
   @Test

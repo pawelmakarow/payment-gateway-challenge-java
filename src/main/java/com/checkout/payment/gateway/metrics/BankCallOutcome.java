@@ -1,5 +1,10 @@
 package com.checkout.payment.gateway.metrics;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+@Getter
+@RequiredArgsConstructor
 public enum BankCallOutcome {
   AUTHORIZED("Authorized"),
   DECLINED("Declined"),
@@ -7,12 +12,4 @@ public enum BankCallOutcome {
   UNAVAILABLE("Unavailable");
 
   private final String name;
-
-  BankCallOutcome(String name) {
-    this.name = name;
-  }
-
-  public String getName() {
-    return name;
-  }
 }

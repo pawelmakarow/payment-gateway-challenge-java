@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
@@ -23,13 +24,10 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController("api")
+@RequiredArgsConstructor
 public class PaymentGatewayController {
 
   private final PaymentGatewayService paymentGatewayService;
-
-  public PaymentGatewayController(PaymentGatewayService paymentGatewayService) {
-    this.paymentGatewayService = paymentGatewayService;
-  }
 
   @GetMapping("/payment/{id}")
   @ApiResponses({
