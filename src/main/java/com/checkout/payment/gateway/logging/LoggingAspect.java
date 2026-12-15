@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class LoggingAspect {
 
-  @Around("within(@org.springframework.web.bind.annotation.RestController *)")
+  @Around("within(com.checkout.payment.gateway.controller..*)")
   public Object logEndpointCall(ProceedingJoinPoint call) throws Throwable {
     return logCall(call, true);
   }
