@@ -32,7 +32,7 @@ import org.springframework.web.client.RestTemplate;
 
 @SpringBootTest
 @ExtendWith(OutputCaptureExtension.class)
-class BankClientLoggingAspectTest {
+class BankClientLoggingTest {
 
   private static final String CARD_NUMBER = "2222405343248877";
 
