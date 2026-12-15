@@ -7,8 +7,6 @@ import com.checkout.payment.gateway.model.PaymentErrorResponse;
 import com.checkout.payment.gateway.model.RejectedResponse;
 import com.checkout.payment.gateway.model.RejectedResponse.FieldError;
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -18,8 +16,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 @ControllerAdvice
 public class CommonExceptionHandler {
 
-  private static final Logger LOG = LoggerFactory.getLogger(CommonExceptionHandler.class);
-
   private final PaymentMetrics paymentMetrics;
 
   public CommonExceptionHandler(PaymentMetrics paymentMetrics) {
@@ -28,7 +24,6 @@ public class CommonExceptionHandler {
 
   @ExceptionHandler(PaymentNotFoundException.class)
   public ResponseEntity<Void> handlePaymentNotFound(PaymentNotFoundException ex) {
-    LOG.warn(ex.getMessage());
     return ResponseEntity.notFound().build();
   }
 
@@ -52,7 +47,6 @@ public class CommonExceptionHandler {
 
   @ExceptionHandler(BankUnavailableException.class)
   public ResponseEntity<PaymentErrorResponse> handleBankUnavailable(BankUnavailableException ex) {
-    LOG.warn("Bank unavailable: {}", ex.getMessage());
     paymentMetrics.record(PaymentStatus.ERROR);
     return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new PaymentErrorResponse(
         "bankUnavailable", "The bank is unavailable, try again later"));

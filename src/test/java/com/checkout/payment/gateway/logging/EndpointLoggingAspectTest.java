@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.checkout.payment.gateway.client.BankClient;
 import com.checkout.payment.gateway.client.BankPaymentRequest;
 import com.checkout.payment.gateway.client.BankPaymentResponse;
+import com.checkout.payment.gateway.client.BankUnavailableException;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -60,8 +61,8 @@ class EndpointLoggingAspectTest {
   }
 
   @Test
-  @DisplayName("Should warn with the payment id and no stack trace when the payment is not found")
-  void shouldWarnWithPaymentIdAndNoStackTraceWhenPaymentIsNotFound(CapturedOutput output)
+  @DisplayName("Should warn once with the id and no stack trace when the payment is not found")
+  void shouldWarnOnceWithIdAndNoStackTraceWhenPaymentIsNotFound(CapturedOutput output)
       throws Exception {
     UUID id = UUID.randomUUID();
 
@@ -72,8 +73,27 @@ class EndpointLoggingAspectTest {
         .contains("WARN")
         .contains("PaymentGatewayController.getPostPaymentEventById(..) failed: Payment " + id
             + " not found")
+        .containsOnlyOnce("Payment " + id + " not found")
         .doesNotContain("ERROR")
         .doesNotContain("PaymentNotFoundException");
+  }
+
+  @Test
+  @DisplayName("Should warn once with no stack trace when the bank is unavailable")
+  void shouldWarnOnceWithNoStackTraceWhenBankIsUnavailable(CapturedOutput output)
+      throws Exception {
+    when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
+        .thenThrow(new BankUnavailableException("The bank could not be reached", null));
+
+    mvc.perform(authorizeRequest())
+        .andExpect(status().isServiceUnavailable());
+
+    assertThat(output.getOut())
+        .contains("WARN")
+        .contains("PaymentGatewayController.authorize(..) failed: The bank could not be reached")
+        .containsOnlyOnce("The bank could not be reached")
+        .doesNotContain("ERROR")
+        .doesNotContain("BankUnavailableException");
   }
 
   @Test
