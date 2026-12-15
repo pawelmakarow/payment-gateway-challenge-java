@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
-class EndpointLoggingAspectTest {
+class EndpointLoggingTest {
 
   private static final String CARD_NUMBER = "2222405343248877";
 

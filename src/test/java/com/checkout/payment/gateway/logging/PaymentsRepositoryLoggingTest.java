@@ -19,7 +19,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 
 @SpringBootTest
 @ExtendWith(OutputCaptureExtension.class)
-class PaymentsRepositoryLoggingAspectTest {
+class PaymentsRepositoryLoggingTest {
 
   @Autowired
   private PaymentsRepository paymentsRepository;
