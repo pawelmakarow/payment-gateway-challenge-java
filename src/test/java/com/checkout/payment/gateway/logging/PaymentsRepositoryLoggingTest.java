@@ -63,13 +63,13 @@ class PaymentsRepositoryLoggingTest {
   }
 
   private static PostPaymentResponse payment() {
-    PostPaymentResponse payment = new PostPaymentResponse();
-    payment.setId(UUID.randomUUID());
-    payment.setStatus(PaymentStatus.AUTHORIZED);
-    payment.setCardNumberLastFour("8877");
-    payment.setExpiryMonth(4);
-    payment.setExpiryYear(2099);
-    payment.setAmount(new Amount(100L, new Currency("GBP")));
-    return payment;
+    return PostPaymentResponse.builder()
+        .id(UUID.randomUUID())
+        .status(PaymentStatus.AUTHORIZED)
+        .cardNumberLastFour("8877")
+        .expiryMonth(4)
+        .expiryYear(2099)
+        .amount(new Amount(100L, new Currency("GBP")))
+        .build();
   }
 }

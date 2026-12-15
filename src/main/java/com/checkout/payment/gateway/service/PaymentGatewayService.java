@@ -40,13 +40,15 @@ public class PaymentGatewayService {
       return saved.get();
     }
 
-    PostPaymentResponse payment = new PostPaymentResponse();
-    payment.setId(paymentId);
-    payment.setStatus(authorize(paymentRequest, payment.getId()));
-    payment.setCardNumberLastFour(paymentRequest.getCardNumber().getLastFour());
-    payment.setExpiryMonth(paymentRequest.getExpiry().getMonth());
-    payment.setExpiryYear(paymentRequest.getExpiry().getYear());
-    payment.setAmount(paymentRequest.getAmount());
+    PaymentStatus status = authorize(paymentRequest, paymentId);
+    PostPaymentResponse payment = PostPaymentResponse.builder()
+        .id(paymentId)
+        .status(status)
+        .cardNumberLastFour(paymentRequest.getCardNumber().getLastFour())
+        .expiryMonth(paymentRequest.getExpiry().getMonth())
+        .expiryYear(paymentRequest.getExpiry().getYear())
+        .amount(paymentRequest.getAmount())
+        .build();
     paymentsRepository.add(payment);
     paymentMetrics.record(payment.getStatus());
 
