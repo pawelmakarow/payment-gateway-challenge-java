@@ -112,6 +112,15 @@ class EndpointLoggingTest {
         .contains("\tat ");
   }
 
+  @Test
+  @DisplayName("Should not log the OpenAPI document when it is requested")
+  void shouldNotLogOpenApiDocumentWhenItIsRequested(CapturedOutput output) throws Exception {
+    mvc.perform(MockMvcRequestBuilders.get("/v3/api-docs"))
+        .andExpect(status().isOk());
+
+    assertThat(output.getOut()).doesNotContain("openapiJson");
+  }
+
   private void authorize() throws Exception {
     when(bankClient.authorize(any(BankPaymentRequest.class), any(UUID.class)))
         .thenReturn(new BankPaymentResponse(true, "code"));
