@@ -49,11 +49,13 @@ public class PaymentGatewayService {
         .expiryYear(paymentRequest.getExpiry().getYear())
         .amount(paymentRequest.getAmount())
         .build();
-    paymentsRepository.add(payment);
-    paymentMetrics.record(payment.getStatus());
+    PostPaymentResponse stored = paymentsRepository.add(payment);
+    if (stored == payment) {
+      paymentMetrics.record(stored.getStatus());
+    }
 
-    LOG.debug("Payment {} is {}", payment.getId(), payment.getStatus());
-    return payment;
+    LOG.debug("Payment {} is {}", stored.getId(), stored.getStatus());
+    return stored;
   }
 
   private PaymentStatus authorize(PostPaymentRequest paymentRequest, UUID paymentId) {
