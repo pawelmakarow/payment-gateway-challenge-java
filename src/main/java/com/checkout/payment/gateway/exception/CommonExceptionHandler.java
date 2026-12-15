@@ -8,6 +8,7 @@ import com.checkout.payment.gateway.model.RejectedResponse;
 import com.checkout.payment.gateway.model.RejectedResponse.FieldError;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -15,13 +16,10 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 
 @ControllerAdvice
+@RequiredArgsConstructor
 public class CommonExceptionHandler {
 
   private final PaymentMetrics paymentMetrics;
-
-  public CommonExceptionHandler(PaymentMetrics paymentMetrics) {
-    this.paymentMetrics = paymentMetrics;
-  }
 
   @ExceptionHandler(PaymentNotFoundException.class)
   public ResponseEntity<Void> handlePaymentNotFound(PaymentNotFoundException ex) {

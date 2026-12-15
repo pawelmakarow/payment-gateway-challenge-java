@@ -2,18 +2,16 @@ package com.checkout.payment.gateway.logging;
 
 import com.checkout.payment.gateway.exception.BusinessException;
 import java.util.Arrays;
+import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Aspect
 @Component
 public class LoggingAspect {
-
-  private static final Logger LOG = LoggerFactory.getLogger(LoggingAspect.class);
 
   @Around("within(@org.springframework.web.bind.annotation.RestController *)")
   public Object logEndpointCall(ProceedingJoinPoint call) throws Throwable {

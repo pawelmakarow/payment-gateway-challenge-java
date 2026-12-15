@@ -5,30 +5,19 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serializable;
 import java.util.Locale;
-import java.util.Objects;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 
+@Getter
+@EqualsAndHashCode
 @Schema(type = "string", example = "GBP")
 public final class Currency implements Serializable {
+  @JsonValue
   private final String code;
 
   @JsonCreator
   public Currency(String code) {
     this.code = code == null ? null : code.trim().toUpperCase(Locale.ROOT);
-  }
-
-  @JsonValue
-  public String getCode() {
-    return code;
-  }
-
-  @Override
-  public boolean equals(Object other) {
-    return other instanceof Currency currency && Objects.equals(code, currency.code);
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hashCode(code);
   }
 
   @Override
