@@ -13,7 +13,7 @@ import java.lang.annotation.Target;
 @Constraint(validatedBy = SupportedCurrencyValidator.class)
 public @interface SupportedCurrency {
 
-  String message() default "Currency is not supported";
+  String message() default "Unsupported currency: ${validatedValue}";
 
   Class<?>[] groups() default {};
 

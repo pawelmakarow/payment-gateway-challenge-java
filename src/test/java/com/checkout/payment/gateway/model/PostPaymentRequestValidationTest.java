@@ -99,6 +99,15 @@ class PostPaymentRequestValidationTest {
   }
 
   @Test
+  @DisplayName("Should return the currency as sent when it is an expression")
+  void shouldReturnCurrencyAsSentWhenItIsExpression() {
+    PostPaymentRequest request = validRequest();
+    request.setAmount(new Amount(100, new Currency("${1+1}")));
+
+    assertThat(messages(request)).containsExactly("Unsupported currency: ${1+1}");
+  }
+
+  @Test
   @DisplayName("Should accept the currency when it is sent in lower case")
   void shouldAcceptCurrencyWhenSentInLowerCase() {
     PostPaymentRequest request = validRequest();
