@@ -86,7 +86,7 @@ class PaymentGatewayServiceTest {
     assertThat(payment.getCardNumberLastFour()).isEqualTo("8877");
     assertThat(payment.getExpiryMonth()).isEqualTo(4);
     assertThat(payment.getExpiryYear()).isEqualTo(2027);
-    assertThat(payment.getAmount()).isEqualTo(new Amount(100, new Currency("GBP")));
+    assertThat(payment.getAmount()).isEqualTo(new Amount(100L, new Currency("GBP")));
     String saved = new ObjectMapper().writeValueAsString(payment) + payment;
     assertThat(saved).doesNotContain(CARD_NUMBER).doesNotContain("\"" + CVV + "\"");
   }
@@ -134,7 +134,7 @@ class PaymentGatewayServiceTest {
     bankAnswers(true);
     service.processPayment(request(), CLIENT_KEY);
     PostPaymentRequest other = request();
-    other.setAmount(new Amount(200, new Currency("GBP")));
+    other.setAmount(new Amount(200L, new Currency("GBP")));
 
     assertThatThrownBy(() -> service.processPayment(other, CLIENT_KEY))
         .isInstanceOf(InvalidIdempotencyKeyException.class);
@@ -167,7 +167,7 @@ class PaymentGatewayServiceTest {
     PostPaymentRequest request = new PostPaymentRequest();
     request.setCardNumber(new CardNumber(CARD_NUMBER));
     request.setExpiry(new CardExpiry(4, 2027));
-    request.setAmount(new Amount(100, new Currency("GBP")));
+    request.setAmount(new Amount(100L, new Currency("GBP")));
     request.setCvv(new CardCvv(CVV));
     return request;
   }

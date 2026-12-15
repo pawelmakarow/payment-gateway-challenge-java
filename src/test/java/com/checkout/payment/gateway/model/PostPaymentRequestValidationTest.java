@@ -83,7 +83,7 @@ class PostPaymentRequestValidationTest {
   @DisplayName("Should accept the currency when it is in the configured list")
   void shouldAcceptCurrencyWhenInConfiguredList() {
     PostPaymentRequest request = validRequest();
-    request.setAmount(new Amount(100, new Currency("JPY")));
+    request.setAmount(new Amount(100L, new Currency("JPY")));
 
     assertThat(invalidFields(request)).isEmpty();
   }
@@ -92,7 +92,7 @@ class PostPaymentRequestValidationTest {
   @DisplayName("Should reject the currency when it is not in the configured list")
   void shouldRejectCurrencyWhenNotInConfiguredList() {
     PostPaymentRequest request = validRequest();
-    request.setAmount(new Amount(100, new Currency("GBP")));
+    request.setAmount(new Amount(100L, new Currency("GBP")));
 
     assertThat(invalidFields(request)).containsExactly("amount");
     assertThat(messages(request)).containsExactly("Unsupported currency: GBP");
@@ -102,7 +102,7 @@ class PostPaymentRequestValidationTest {
   @DisplayName("Should return the currency as sent when it is an expression")
   void shouldReturnCurrencyAsSentWhenItIsExpression() {
     PostPaymentRequest request = validRequest();
-    request.setAmount(new Amount(100, new Currency("${1+1}")));
+    request.setAmount(new Amount(100L, new Currency("${1+1}")));
 
     assertThat(messages(request)).containsExactly("Unsupported currency: ${1+1}");
   }
@@ -111,7 +111,7 @@ class PostPaymentRequestValidationTest {
   @DisplayName("Should accept the currency when it is sent in lower case")
   void shouldAcceptCurrencyWhenSentInLowerCase() {
     PostPaymentRequest request = validRequest();
-    request.setAmount(new Amount(100, new Currency("chf")));
+    request.setAmount(new Amount(100L, new Currency("chf")));
 
     assertThat(invalidFields(request)).isEmpty();
     assertThat(request.getAmount().getCurrency().getCode()).isEqualTo("CHF");
@@ -121,7 +121,7 @@ class PostPaymentRequestValidationTest {
   @DisplayName("Should reject the amount when it is negative")
   void shouldRejectAmountWhenNegative() {
     PostPaymentRequest request = validRequest();
-    request.setAmount(new Amount(-1, new Currency("CHF")));
+    request.setAmount(new Amount(-1L, new Currency("CHF")));
 
     assertThat(invalidFields(request)).containsExactly("amount");
   }
@@ -130,7 +130,7 @@ class PostPaymentRequestValidationTest {
   @DisplayName("Should accept the amount when it is zero")
   void shouldAcceptAmountWhenZero() {
     PostPaymentRequest request = validRequest();
-    request.setAmount(new Amount(0, new Currency("CHF")));
+    request.setAmount(new Amount(0L, new Currency("CHF")));
 
     assertThat(invalidFields(request)).isEmpty();
   }
@@ -139,7 +139,7 @@ class PostPaymentRequestValidationTest {
   @DisplayName("Should reject the amount when its currency is missing")
   void shouldRejectAmountWhenCurrencyIsMissing() {
     PostPaymentRequest request = validRequest();
-    request.setAmount(new Amount(100, null));
+    request.setAmount(new Amount(100L, null));
 
     assertThat(invalidFields(request)).containsExactly("amount");
   }
@@ -187,7 +187,7 @@ class PostPaymentRequestValidationTest {
     PostPaymentRequest request = new PostPaymentRequest();
     request.setCardNumber(new CardNumber(CARD_NUMBER));
     request.setExpiry(new CardExpiry(4, 2099));
-    request.setAmount(new Amount(100, new Currency("CHF")));
+    request.setAmount(new Amount(100L, new Currency("CHF")));
     request.setCvv(new CardCvv(CVV));
     return request;
   }

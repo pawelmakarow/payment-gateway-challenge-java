@@ -123,7 +123,7 @@ class BankClientTest {
     PostPaymentRequest request = new PostPaymentRequest();
     request.setCardNumber(new CardNumber("2222405343248877"));
     request.setExpiry(new CardExpiry(4, 2027));
-    request.setAmount(new Amount(100, new Currency("GBP")));
+    request.setAmount(new Amount(100L, new Currency("GBP")));
     request.setCvv(new CardCvv("123"));
     return request;
   }
